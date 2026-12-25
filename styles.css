@@ -166,6 +166,7 @@ form .go { justify-self: start; margin: 0; }
 /* داخل إعداد: القسم والإعداد على الجنب، وسهم الرجوع بينهم وبين الخيارات */
 .value { position: absolute; top: 50%; inset-inline-start: 39vw; transform: translateY(-50%); white-space: nowrap; font-size: clamp(13px, 2vh, 18px); opacity: .7; text-shadow: 0 1px 3px #0009; }
 .item:has(.value) .text { max-width: 36vw; }
+.stat { margin-inline-start: .7em; font-weight: 400; opacity: .75; }
 .value, #clock { transition: opacity .2s; }
 .choosing .value, .over .value, .choosing #clock, .choosing .item:not(.sel, .parent, .beside) .text { opacity: 0; }
 .choosing .sel .text { opacity: .45; }
@@ -183,11 +184,11 @@ form .go { justify-self: start; margin: 0; }
 
 /* تنبيه الكأس */
 /* نفس قياسات وتوقيت تنبيه الكأس في محاكي RPCS3 (شاشة 1280×720): ينزلق 1.5 ثانية ويظهر في ثانية، وبعد 5 ثواني يرجع */
-#toast { --u: max(.1389vh, .95px); position: fixed; z-index: 11; top: 7.6vh; inset-inline-end: 5.3vw; display: flex; align-items: center; gap: calc(var(--u) * 12); max-width: calc(100vw - 24px); min-height: calc(var(--u) * 72); padding: calc(var(--u) * 9) calc(var(--u) * 18) calc(var(--u) * 9) calc(var(--u) * 10); border-radius: calc(var(--u) * 7); background: #3f403fe0; opacity: 0; visibility: hidden; transform: translateX(calc(var(--side) * (100% + 5.3vw))); transition: transform 1.5s cubic-bezier(.65, 0, .35, 1), opacity 1s .5s, visibility 0s 1.5s; pointer-events: none; font-size: calc(var(--u) * 17); line-height: 1.5; }
-[dir="rtl"] #toast { padding-inline: calc(var(--u) * 10) calc(var(--u) * 18); }
-#toast.on { opacity: 1; visibility: visible; transform: none; transition: transform 1.5s cubic-bezier(.65, 0, .35, 1), opacity 1s, visibility 0s; }
-#toast .icon { flex: none; width: calc(var(--u) * 53); height: calc(var(--u) * 53); fill: var(--cup); }
-#toast b { display: block; font-weight: 400; }
+#toast { --u: max(.0926vh, .72px); position: fixed; z-index: 11; top: calc(var(--u) * 85); right: calc(var(--u) * 103); display: flex; align-items: center; gap: calc(var(--u) * 27); min-width: calc(var(--u) * 422); max-width: calc(100vw - 24px); height: calc(var(--u) * 102); padding-inline: calc(var(--u) * 23) calc(var(--u) * 20); border-radius: calc(var(--u) * 6); background: linear-gradient(#383b36f7, #40403df7); box-shadow: inset 0 0 0 calc(var(--u) * 2.5) #ffffff0b, inset 0 0 0 calc(var(--u) * 1) #ffffff08; opacity: 0; visibility: hidden; transition: opacity .1s linear, visibility 0s .1s; pointer-events: none; font-size: calc(var(--u) * 22.5); line-height: calc(var(--u) * 28); white-space: nowrap; text-shadow: calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 2.5) #000000bf; }
+#toast.on { opacity: 1; visibility: visible; transition: opacity .1s linear; }
+#toast .icon { flex: none; width: calc(var(--u) * 80); height: calc(var(--u) * 80); fill: var(--cup); }
+#toast b { display: flex; align-items: center; gap: calc(var(--u) * 5); font-weight: 400; }
+#toast b .icon { width: calc(var(--u) * 25); height: calc(var(--u) * 25); }
 .earning #clock { opacity: 0; }
 
 /* شاشة التشغيل */
@@ -213,7 +214,7 @@ form .go { justify-self: start; margin: 0; }
 .on-air #boot { opacity: 0; visibility: hidden; }
 
 @media (max-width: 700px) {
-  #toast { --u: .9px; top: 10px; inset-inline-end: 12px; }
+  #toast { top: 60px; right: 12px; }
   :root { --row: calc(27vh + 112px); }
   :root { --icon: 44px; --cat: 58px; --text: 56px; --head: 76px; }
   .cat span { font-size: 14px; }

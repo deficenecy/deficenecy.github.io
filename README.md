@@ -40,7 +40,7 @@ python3 tools/set-domain.py https://your-domain.com
 
 - صوت الإقلاع وشعار PS3 (صوره الأصلية استخرجها nonovplayxd) وأشكال الأيقونات ملك لشركة سوني، مستخدمة كتحية من معجب وبدون هدف تجاري
 - رمز PlayStation من [Simple Icons](https://simpleicons.org/?q=playstation)
-- قياسات وتوقيت تنبيه الكأس من محاكي [RPCS3](https://github.com/RPCS3/rpcs3)
+- شكل تنبيه الكأس وتوقيته من مقاطع مسجلة من PS3 حقيقي، وقياساته من مشروع MaXMB
 - أصوات القائمة والكأس: أصوات نظام PS3 الأصلية، ملك لسوني ([المصدر](https://archive.org/details/ps3-xmb-sounds))
 - الخطوط: Zen Kaku Gothic New و Public Sans (للأرقام) و Vazirmatn، رخصة SIL Open Font License
 - أغاني الألعاب: مقاطع قصيرة تُبث من Apple Music، والرابط في صفحة كل لعبة. لتغييرها بدّل `data-theme` في الصفحتين

@@ -416,18 +416,12 @@
 
   /* ---------- كؤوس الزائر ---------- */
   const cups = {
-    about: ["#c98a5b", say("تشرّفنا", "Nice to meet you"), say("افتح صفحة عني", "Open the About page")],
-    maker: ["#c98a5b", say("شفت الورشة", "Workshop visitor"), say("افتح واحد من مشاريعي", "Open one of my projects")],
-    gamer: ["#c98a5b", say("من الجيل نفسه", "Same generation"), say("افتح لعبة من ألعابي", "Open one of my games")],
-    tour: ["#cfd6de", say("لفّيت الجهاز كله", "Full tour"), say("مر على كل أقسام القائمة", "Visit every section of the menu")],
-    code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("كأس مخفي: أشهر شفرة أزرار في تاريخ الألعاب", "Hidden: the most famous button code in gaming")],
-    platinum: ["#a9dcf5", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies")],
-  };
-  const grade = {
-    "#c98a5b": say("حصلت على كأس برونزي.", "You have earned a bronze trophy."),
-    "#cfd6de": say("حصلت على كأس فضي.", "You have earned a silver trophy."),
-    "#f0c14a": say("حصلت على كأس ذهبي.", "You have earned a gold trophy."),
-    "#a9dcf5": say("حصلت على كأس بلاتيني.", "You have earned a platinum trophy."),
+    about: ["#c98a5b", say("تشرّفنا", "Nice to meet you"), say("افتح صفحة عني", "Open the About page"), "person"],
+    maker: ["#c98a5b", say("شفت الورشة", "Workshop visitor"), say("افتح واحد من مشاريعي", "Open one of my projects"), "tools"],
+    gamer: ["#c98a5b", say("من الجيل نفسه", "Same generation"), say("افتح لعبة من ألعابي", "Open one of my games"), "pad"],
+    tour: ["#cfd6de", say("لفّيت الجهاز كله", "Full tour"), say("مر على كل أقسام القائمة", "Visit every section of the menu"), "globe"],
+    code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("كأس مخفي: أشهر شفرة أزرار في تاريخ الألعاب", "Hidden: the most famous button code in gaming"), "gear"],
+    platinum: ["#a9dcf5", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies"), "cup"],
   };
   const won = new Set((memory.get("cups") || []).filter((id) => cups[id]));
   const queue = [];
@@ -444,16 +438,16 @@
   function nextToast() {
     if (toasting || !queue.length) return;
     toasting = true;
-    const [color, title] = cups[queue.shift()];
+    const [color, title, , picture] = cups[queue.shift()];
     const toast = $("#toast");
     setTimeout(() => {
       toast.style.setProperty("--cup", color);
-      toast.innerHTML = `${icon("cup")}<span>${grade[color]}<b>${title}</b></span>`;
+      toast.innerHTML = `${icon(picture)}<span>${say("حصلت على كأس", "You have earned a trophy.")}<b>${icon("cup")}${title}</b></span>`;
       toast.classList.add("on");
       root.classList.add("earning");
       SOUND.play("cup");
-      setTimeout(() => toast.classList.remove("on"), 5000);
-      setTimeout(() => { toasting = false; root.classList.remove("earning"); nextToast(); }, 6600);
+      setTimeout(() => toast.classList.remove("on"), 5100);
+      setTimeout(() => { toasting = false; root.classList.remove("earning"); nextToast(); }, 5700);
     }, 900);
   }
   function drawCups() {
