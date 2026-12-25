@@ -2,118 +2,570 @@
   const site = window.SITE || {};
   const root = document.documentElement;
   const ar = root.lang === "ar";
-  const base = document.body.dataset.base; // "" للعربية و "../" للإنجليزية
-  const $ = (s) => document.querySelector(s);
-
-  // الخانات الفاضية تظهر لصاحب الموقع فقط
+  const side = ar ? -1 : 1; // العربي يمشي من اليمين لليسار
+  const $ = (s, from = document) => from.querySelector(s);
+  const $$ = (s, from = document) => [...from.querySelectorAll(s)];
+  const say = (a, e) => (ar ? a : e);
+  const memory = {
+    get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
+  };
+  // داخل تغريدة: بدون سجل تصفح، والروابط تفتح في صفحة جديدة
+  const framed = window.self !== window.top;
+  const remember = (state, url) => { if (!framed) history.pushState(state, "", url); };
   const local = ["", "localhost", "127.0.0.1"].includes(location.hostname);
   const preview = local || new URLSearchParams(location.search).has("preview");
-  root.classList.toggle("preview", preview);
+  const icon = (id) => `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-${id}" filter="url(#gel)"/></svg>`;
 
-  // الوضع الداكن والفاتح
-  const isDark = () =>
-    root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  const themeButton = $("#theme");
-  const syncTheme = () => themeButton.setAttribute("aria-pressed", isDark());
-  themeButton.addEventListener("click", () => {
-    root.dataset.theme = isDark() ? "light" : "dark";
-    try { localStorage.setItem("theme", root.dataset.theme); } catch {}
-    syncTheme();
-  });
-  syncTheme();
+  let now = 0;
+  let view = "off"; // off, boot, menu, page, panel
 
-  // المصباح
-  const lamp = $("#lamp");
-  const toggleLamp = () => {
-    const off = $(".hero").classList.toggle("night");
-    lamp.setAttribute("aria-pressed", !off);
+  /* ---------- بيانات config.js ---------- */
+  if (site.photo) $$("[data-avatar]").forEach((img) => { img.src = document.body.dataset.base + "images/" + site.photo; });
+
+  const names = {
+    x: ["إكس", "X"], instagram: ["إنستغرام", "Instagram"], telegram: ["تيليجرام", "Telegram"],
+    whatsapp: ["واتساب", "WhatsApp"], linkedin: ["لينكدإن", "LinkedIn"], github: ["GitHub", "GitHub"],
   };
-  lamp.addEventListener("click", toggleLamp);
-  lamp.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    toggleLamp();
-  });
-
-  // صورة أو أفتار (اختياري)
-  if (site.photo) {
-    const img = new Image();
-    img.src = base + "images/" + site.photo;
-    img.alt = $("#photo").dataset.alt;
-    $("#photo").replaceChildren(img);
-    $("#photo").classList.add("filled");
-  }
-
-  // روابط المشاريع
-  document.querySelectorAll("[data-project]").forEach((el) => {
-    const url = site.projects?.[el.dataset.project];
-    if (!url) return;
-    const a = document.createElement("a");
-    a.className = "button";
-    a.href = url;
-    a.textContent = ar ? "افتح المشروع" : "Open project";
-    el.replaceWith(a);
-  });
-
-  // الحسابات والبريد
-  const names = ar
-    ? { x: "إكس", linkedin: "لينكدإن", github: "GitHub", instagram: "إنستغرام", telegram: "تيليجرام", whatsapp: "واتساب" }
-    : { x: "X", linkedin: "LinkedIn", github: "GitHub", instagram: "Instagram", telegram: "Telegram", whatsapp: "WhatsApp" };
-  const list = $("#accounts");
-  const add = (label, url) => {
+  const friends = $("#friends ul");
+  function addLink(symbol, title, sub, url) {
     const li = document.createElement("li");
-    const el = document.createElement(url ? "a" : "span");
-    if (url) {
-      el.href = url;
-      if (!url.startsWith("mailto:")) el.rel = "me noopener";
-    } else {
-      li.className = "slot";
-    }
-    el.textContent = label;
-    li.append(el);
-    list.append(li);
-  };
-  if (site.email) add(site.email, "mailto:" + site.email);
-  else if (preview) add(ar ? "بريدك هنا" : "Your email here");
+    li.className = "item";
+    const link = document.createElement("a");
+    link.className = "open";
+    if (url) link.href = url; else link.setAttribute("role", "link");
+    if (url && !url.startsWith("mailto:")) { link.target = "_blank"; link.rel = "me noopener"; }
+    link.innerHTML = `<span class="tile">${icon(symbol)}</span><span class="text"><h3></h3><p dir="auto"></p></span>`;
+    $("h3", link).textContent = title;
+    $("p", link).textContent = sub;
+    li.append(link);
+    friends.append(li);
+  }
+  if (site.email) addLink("mail", say("البريد", "Email"), site.email, "mailto:" + site.email);
   for (const key in names) {
     const url = site.accounts?.[key];
-    if (url) add(names[key], url);
-    else if (preview) add((ar ? "رابط " : "Link: ") + names[key]);
+    const title = names[key][ar ? 0 : 1];
+    if (url) addLink("face", title, url.replace(/^https?:\/\/(www\.)?/, ""), url);
+    else if (preview) addLink("face", title, say("فاضي. أضف الرابط في config.js، والزوار ما يشوفون هذا السطر", "Empty. Add the link in config.js. Visitors don't see this line"));
+  }
+  for (const el of $$("[data-project]")) {
+    const url = site.projects?.[el.dataset.project];
+    if (!url) continue;
+    const a = document.createElement("a");
+    a.className = "go";
+    a.href = url;
+    a.textContent = say("افتح المشروع", "Open project");
+    el.replaceWith(a);
   }
 
-  // نموذج التواصل
-  const form = $("#form");
-  const status = $("#status");
-  const ready = site.formEndpoint || site.email;
-  form.hidden = !ready && !preview;
-  $("#soon").hidden = Boolean(list.children.length) || !form.hidden;
-  const say = (a, e) => (status.textContent = ar ? a : e);
+  /* ---------- القائمة ---------- */
+  const cats = $$("#xmb section").map((section) => ({ section, head: $("h2", section), items: $$(".item", section), at: 0 }));
+  const pages = $("#pages");
+  let openPage = null;
+  const seen = new Set([0]);
 
+  for (const page of $$(".page")) {
+    const li = page.closest(".item");
+    if (!$(".card", page)) { // بطاقة المستخدم فيها الصورة والاسم أصلاً
+      const header = document.createElement("header");
+      header.append($(".tile", li).cloneNode(true), $("h3", li).cloneNode(true));
+      page.prepend(header);
+    }
+    page.tabIndex = -1;
+    page.setAttribute("role", "dialog");
+    page.setAttribute("aria-label", $("h3", li).textContent);
+    pages.append(page);
+  }
+  const pageOf = (li) => $("#page-" + li.id);
+  const selected = () => cats[now].items[cats[now].at];
+
+  // لو ما فتح غلاف من متجر اللعبة، تطلع الرسمة البديلة
+  document.addEventListener("error", (event) => {
+    const li = document.getElementById(event.target.dataset?.for || event.target.dataset?.game);
+    if (event.target.tagName === "IMG" && li?.dataset.spare && !event.target.src.endsWith(".svg")) event.target.src = li.dataset.spare;
+  }, true);
+
+  const art = $("#art");
+  const showArt = () => {
+    const id = view === "off" ? "" : selected().id;
+    for (const img of $$("img", art)) img.classList.toggle("on", img.dataset.for === id);
+  };
+  for (const li of $$("[data-art]")) {
+    const img = new Image();
+    img.alt = "";
+    img.src = li.dataset.art;
+    img.dataset.for = li.id;
+    art.append(img);
+  }
+
+  function layout() {
+    const w = innerWidth, h = innerHeight;
+    const phone = w <= 700, short = h <= 520;
+    const x0 = phone ? 62 : w * 0.288;
+    const y0 = short ? h * 0.36 : h * (phone ? 0.27 : 0.27);
+    const stepX = phone ? 92 : w * 0.106;
+    const stepY = short ? 50 : phone ? 58 : h * 0.076;
+    const under = short ? 82 : phone ? 112 : h * 0.205;
+    const above = short ? 62 : phone ? 76 : h * 0.152;
+    const extra = short ? 18 : phone ? 26 : h * 0.082;
+    cats.forEach((cat, i) => {
+      const x = x0 + (i - now) * stepX;
+      const active = i === now;
+      cat.section.classList.toggle("now", active);
+      cat.head.style.transform = `translate(${side * x}px, ${y0}px)`;
+      cat.head.style.opacity = x < -40 || x > w + 40 ? 0 : 1;
+      cat.items.forEach((li, j) => {
+        const gap = j - cat.at;
+        const y = gap < 0 ? y0 - above + (gap + 1) * stepY : y0 + under + gap * stepY + (gap > 0 ? extra : 0);
+        const visible = active && y > (phone || short ? 66 : 24) && y < h - 24;
+        li.style.width = w - x0 - (phone ? 16 : w * 0.06) + "px";
+        li.style.transform = `translate(${side * x}px, ${y}px)`;
+        li.style.opacity = visible ? 1 : 0;
+        li.classList.toggle("show", visible);
+        li.classList.toggle("sel", active && !gap);
+        $(".open", li).tabIndex = active && !gap ? 0 : -1;
+      });
+    });
+    showArt();
+  }
+  const focus = () => $(".open", selected()).focus({ preventScroll: true });
+
+  function goCategory(i) {
+    if (i < 0 || i >= cats.length || i === now) return;
+    now = i;
+    seen.add(i);
+    SOUND.play("move");
+    layout();
+    focus();
+    if (seen.size === cats.length) win("tour");
+  }
+  function goItem(i) {
+    const cat = cats[now];
+    if (i < 0 || i >= cat.items.length || i === cat.at) return;
+    cat.at = i;
+    SOUND.play("move");
+    layout();
+    focus();
+  }
+
+  /* ---------- الفتح والرجوع ---------- */
+  function enter() {
+    const li = selected();
+    if (li.dataset.panel) return openPanel(li.dataset.panel);
+    const page = li.id && pageOf(li);
+    if (page) {
+      remember({ page: li.id }, "#" + li.id);
+      SOUND.play("enter");
+      showPage(li.id);
+    } else if ($(".open", li).href) {
+      SOUND.play("enter");
+      $(".open", li).click();
+    }
+  }
+  function showPage(id) {
+    openPage = $("#page-" + id);
+    if (id === "cups") drawCups();
+    view = "page";
+    root.classList.add("reading", "skilled");
+    openPage.classList.add("on");
+    openPage.scrollTop = 0;
+    $("#xmb").inert = true;
+    openPage.focus({ preventScroll: true });
+    hints();
+    const cat = openPage.dataset.cat;
+    if (id === "about") win("about");
+    if (cat === "projects") win("maker");
+    if (cat === "games") win("gamer");
+  }
+  function hidePage() {
+    if (!openPage) return;
+    openPage.classList.remove("on");
+    openPage = null;
+    view = "menu";
+    root.classList.remove("reading");
+    $("#xmb").inert = false;
+    hints();
+    focus();
+  }
+  function back() {
+    if (view === "page") {
+      SOUND.play("back");
+      if (history.state?.page) history.back(); else { history.replaceState(null, "", location.pathname + location.search); hidePage(); }
+    } else if (view === "panel") {
+      SOUND.play("back");
+      closePanel();
+    }
+  }
+  const locate = (id) => cats.findIndex((c) => c.items.some((li) => li.id === id));
+  function openFromHash() {
+    const id = location.hash.slice(1);
+    const c = id ? locate(id) : -1;
+    if (c < 0 || !$("#page-" + id)) return hidePage();
+    if (openPage?.id === "page-" + id) return;
+    hidePage();
+    now = c;
+    cats[c].at = cats[c].items.findIndex((li) => li.id === id);
+    layout();
+    showPage(id);
+  }
+  addEventListener("popstate", (event) => {
+    if (view === "off" || view === "boot") return;
+    if (view === "panel") hidePanel();
+    if (event.state?.panel) openPanel(event.state.panel, false); else openFromHash();
+  });
+
+  /* ---------- الإعدادات ---------- */
+  const settings = { color: 7, sound: true, music: true, ...memory.get("setup") };
+  const save = () => memory.set("setup", settings);
+  const applySound = () => {
+    SOUND.set("sound", settings.sound);
+    SOUND.set("music", settings.music);
+    if (view !== "off" && view !== "boot") SOUND.syncMusic();
+    $("#sound").setAttribute("aria-pressed", settings.sound);
+    $("#sound span").textContent = settings.sound ? say("الصوت شغال", "Sound on") : say("الصوت مكتوم", "Sound off");
+  };
+  const onOff = (key) => ({
+    value: () => settings[key],
+    list: [[true, say("تشغيل", "On")], [false, say("إيقاف", "Off")]],
+    pick(v) { settings[key] = v; applySound(); },
+  });
+  const panels = {
+    sound: onOff("sound"),
+    music: onOff("music"),
+    color: {
+      value: () => settings.color,
+      list: [7, 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11].map((i) => [i, ar ? WAVE.colors[i].ar : WAVE.colors[i].en]).concat([[-1, say("يتغير تلقائيًا", "Changes by itself")]]),
+      pick(v) { settings.color = v; WAVE.set(v); },
+    },
+    language: {
+      value: () => root.lang,
+      list: [["ar", "العربية"], ["en", "English"]],
+      pick(v) {
+        if (v === root.lang) return;
+        try { sessionStorage.setItem("booted", "1"); } catch {}
+        location.replace(ar ? "en/" : "../");
+        return "leaving";
+      },
+    },
+  };
+  const panel = $("#panel");
+  function openPanel(name, fresh = true) {
+    if (fresh) remember({ panel: name });
+    const { value, list, pick } = panels[name];
+    const heading = document.createElement("h3");
+    heading.textContent = $(`[data-panel="${name}"] h3`).textContent;
+    panel.replaceChildren(heading, ...list.map(([v, label]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.setAttribute("role", "menuitemradio");
+      button.setAttribute("aria-checked", v === value());
+      button.onclick = () => { SOUND.play("enter"); if (pick(v) === "leaving") return; save(); closePanel(); };
+      return button;
+    }));
+    view = "panel";
+    root.classList.add("choosing", "skilled");
+    SOUND.play("enter");
+    panel.classList.add("on");
+    $("#xmb").inert = true;
+    ($('[aria-checked="true"]', panel) || $("button", panel)).focus();
+    hints();
+  }
+  // الرجوع من المتصفح يقفل القائمة الجانبية بدل ما يطلع من الموقع
+  function closePanel() { if (history.state?.panel) history.back(); else hidePanel(); }
+  function hidePanel() {
+    panel.classList.remove("on");
+    root.classList.remove("choosing");
+    $("#xmb").inert = false;
+    view = "menu";
+    hints();
+    focus();
+  }
+  function movePanel(step) {
+    const buttons = $$("button", panel);
+    const next = buttons[buttons.indexOf(document.activeElement) + step];
+    if (next) { next.focus(); SOUND.play("move"); }
+  }
+  function toggleSound() {
+    settings.sound = !settings.sound;
+    SOUND.init();
+    applySound();
+    save();
+    SOUND.play("enter");
+  }
+  $("#sound").onclick = toggleSound;
+  // تغيير اللغة ما يعيد شاشة التشغيل إذا كان الجهاز شغال
+  $("#lang").onclick = () => {
+    if (view === "off" || view === "boot") return;
+    try { sessionStorage.setItem("booted", "1"); } catch {}
+  };
+
+  /* ---------- كؤوس الزائر ---------- */
+  const cups = {
+    about: ["#c98a5b", say("تشرّفنا", "Nice to meet you"), say("افتح صفحة عني", "Open the About page")],
+    maker: ["#c98a5b", say("شفت الورشة", "Workshop visitor"), say("افتح واحد من مشاريعي", "Open one of my projects")],
+    gamer: ["#c98a5b", say("من الجيل نفسه", "Same generation"), say("افتح لعبة من ألعابي", "Open one of my games")],
+    tour: ["#cfd6de", say("لفّيت الجهاز كله", "Full tour"), say("مر على كل أقسام القائمة", "Visit every section of the menu")],
+    code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("كأس مخفي: أشهر شفرة أزرار في تاريخ الألعاب", "Hidden: the most famous button code in gaming")],
+    platinum: ["#a9dcf5", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies")],
+  };
+  const won = new Set(memory.get("cups") || []);
+  const queue = [];
+  let toasting = false;
+  function win(id) {
+    if (won.has(id)) return;
+    won.add(id);
+    memory.set("cups", [...won]);
+    queue.push(id);
+    nextToast();
+    if (won.size === Object.keys(cups).length - 1 && !won.has("platinum")) win("platinum");
+  }
+  function nextToast() {
+    if (toasting || !queue.length) return;
+    toasting = true;
+    const [color, title] = cups[queue.shift()];
+    const toast = $("#toast");
+    setTimeout(() => {
+      toast.style.setProperty("--cup", color);
+      toast.innerHTML = `${icon("cup")}<span>${say("حصلت على كأس", "You earned a trophy")}<b>${title}</b></span>`;
+      toast.classList.add("on");
+      SOUND.play("cup");
+      setTimeout(() => toast.classList.remove("on"), 3600);
+      setTimeout(() => { toasting = false; nextToast(); }, 4200);
+    }, 900);
+  }
+  function drawCups() {
+    $("#cup-list").innerHTML = Object.entries(cups).map(([id, [color, title, how]]) =>
+      `<li class="${won.has(id) ? "" : "locked"}" style="--cup:${won.has(id) ? color : "#fff"}">${icon("cup")}<span><b>${title}</b>${won.has(id) ? say("عندك", "Earned") : how}</span></li>`).join("");
+    $("#cup-count").textContent = say(`جمعت ${won.size} من ${Object.keys(cups).length}`, `${won.size} of ${Object.keys(cups).length} earned`);
+  }
+
+  /* ---------- التشغيل ---------- */
+  let bootTimers = [];
+  function boot() {
+    if (view === "boot") return start();
+    view = "boot";
+    SOUND.init();
+    applySound();
+    SOUND.play("power");
+    root.classList.add("booting");
+    const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (quick) { bootTimers = [setTimeout(start, 600)]; return; }
+    bootTimers = [
+      setTimeout(() => {
+        root.classList.add("hello");
+        SOUND.play("boot");
+        WAVE.intro();
+      }, 600),
+      setTimeout(start, 11500),
+    ];
+  }
+  function start() {
+    bootTimers.forEach(clearTimeout);
+    if (root.classList.contains("on-air")) return;
+    root.classList.add("on-air");
+    WAVE.settle();
+    SOUND.stop("boot");
+    $("#boot").inert = true;
+    $("#xmb").inert = false;
+    view = "menu";
+    SOUND.syncMusic();
+    layout();
+    hints();
+    if (location.hash) openFromHash(); else focus();
+  }
+  $("#boot").onclick = boot;
+
+  function hints() {
+    $("#hint-enter").hidden = view === "page";
+    $("#hint-back").hidden = view === "menu";
+  }
+  $("#hint-enter").onclick = () => {
+    if (view === "panel") (document.activeElement.closest("#panel button") || $("button", panel)).click();
+    else if (view === "menu") enter();
+  };
+  $("#hint-enter").onpointerdown = (e) => e.preventDefault(); // يبقى التحديد في مكانه
+  $("#hint-back").onclick = back;
+  $("#shade").onclick = back;
+
+  /* ---------- الكيبورد ويد التحكم ---------- */
+  const secret = ["up", "up", "down", "down", "left", "right", "left", "right"];
+  let typed = [];
+  function press(key) {
+    if (view === "off" || view === "boot") return boot();
+    if (["up", "down", "left", "right"].includes(key)) {
+      typed = [...typed, key].slice(-8);
+      if (typed.join() === secret.join()) win("code");
+    }
+    if (view === "page") {
+      if (key === "back") back();
+      if (key === "up" || key === "down") openPage.scrollBy({ top: key === "down" ? 120 : -120, behavior: "smooth" });
+      return;
+    }
+    if (view === "panel") {
+      if (key === "up") movePanel(-1);
+      if (key === "down") movePanel(1);
+      if (key === "enter") document.activeElement.click();
+      if (key === "back") back();
+      return;
+    }
+    if (key === "up") goItem(cats[now].at - 1);
+    if (key === "down") goItem(cats[now].at + 1);
+    if (key === "right") goCategory(now + side);
+    if (key === "left") goCategory(now - side);
+    if (key === "enter") enter();
+  }
+  const keys = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", " ": "enter", Escape: "back", Backspace: "back" };
+  let lastKey = 0;
+  addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const field = event.target.closest("input, textarea");
+    if (field && event.key !== "Escape") return;
+    if (event.code === "KeyM") return toggleSound();
+    const key = keys[event.key];
+    if (!key) { if (view === "off" && event.key.length === 1) boot(); return; }
+    // الأزرار والروابط العادية تشتغل بطريقتها
+    if (key === "enter" && event.target.closest("#top button, #top a, #hints button, .page a, .page button")) return;
+    event.preventDefault();
+    if (event.repeat && (key === "enter" || key === "back" || event.timeStamp - lastKey < 110)) return;
+    lastKey = event.timeStamp;
+    press(key);
+  });
+
+  const pad = { 12: "up", 13: "down", 14: "left", 15: "right", 0: "enter", 1: "back" };
+  const held = {};
+  let padLoop = 0;
+  function readPad(time) {
+    const game = [...navigator.getGamepads()].find(Boolean);
+    if (!game) { padLoop = 0; return; }
+    const [x = 0, y = 0] = game.axes;
+    const down = new Set(Object.keys(pad).filter((b) => game.buttons[b]?.pressed).map((b) => pad[b]));
+    if (y < -0.6) down.add("up"); if (y > 0.6) down.add("down");
+    if (x < -0.6) down.add("left"); if (x > 0.6) down.add("right");
+    for (const key of ["up", "down", "left", "right", "enter", "back"]) {
+      if (!down.has(key)) { held[key] = 0; continue; }
+      if (!held[key]) { held[key] = time + 380; press(key); }
+      else if (time > held[key] && key !== "enter" && key !== "back") { held[key] = time + 110; press(key); }
+    }
+    padLoop = requestAnimationFrame(readPad);
+  }
+  addEventListener("gamepadconnected", () => { if (!padLoop) padLoop = requestAnimationFrame(readPad); });
+
+  /* ---------- السكرول واللمس والماوس ---------- */
+  const xmb = $("#xmb");
+  let wheel = 0, wheelTime = 0, wheelMove = 0;
+  xmb.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    if (view !== "menu") return;
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    const delta = (sideways ? event.deltaX : event.deltaY) * (event.deltaMode ? 30 : 1);
+    if (event.timeStamp - wheelTime > 180) wheel = 0;
+    wheelTime = event.timeStamp;
+    wheel += delta;
+    if (Math.abs(wheel) < 45 || event.timeStamp - wheelMove < 150) return;
+    wheelMove = event.timeStamp;
+    const step = Math.sign(wheel);
+    wheel = 0;
+    if (sideways) goCategory(now + step * side); else goItem(cats[now].at + step);
+  }, { passive: false });
+
+  let drag = null, dragged = false;
+  xmb.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, axis: "" }; dragged = false; });
+  addEventListener("pointermove", (e) => {
+    if (!drag || view !== "menu") return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.axis) {
+      if (Math.hypot(dx, dy) < 14) return;
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      dragged = true;
+    }
+    if (drag.axis === "x" && Math.abs(dx) > 62) { goCategory(now - Math.sign(dx) * side); drag.x = e.clientX; }
+    if (drag.axis === "y" && Math.abs(dy) > 46) { goItem(cats[now].at - Math.sign(dy)); drag.y = e.clientY; }
+  });
+  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => (drag = null));
+
+  xmb.addEventListener("dragstart", (e) => e.preventDefault());
+  xmb.addEventListener("click", (event) => {
+    if (dragged) { event.preventDefault(); dragged = false; return; }
+    const cat = event.target.closest(".cat");
+    if (cat) return goCategory(cats.findIndex((c) => c.head.contains(cat)));
+    const li = event.target.closest(".item");
+    if (!li) return;
+    const external = !li.id && !li.dataset.panel;
+    if (!external) event.preventDefault();
+    const index = cats[now].items.indexOf(li);
+    if (index !== cats[now].at) { cats[now].at = index; layout(); }
+    if (!external) enter();
+    else if (event.isTrusted) SOUND.play("enter");
+  });
+
+  /* ---------- نموذج الرسالة ---------- */
+  const form = $("#form"), status = $("#status");
+  const ready = site.formEndpoint || site.email;
+  if (!ready && !preview) $("#message").remove(), cats[cats.length - 1].items = $$(".item", friends);
+  if (framed) {
+    root.classList.add("framed");
+    $("#full").hidden = false;
+    $$('a[href^="mailto:"]').forEach((a) => { a.target = "_blank"; });
+    // X يمنع إرسال النماذج داخل التغريدة، فنفتح صفحة الرسالة في الموقع
+    const open = document.createElement("a");
+    open.className = "go";
+    open.href = "./#" + form.closest(".page").id.slice(5);
+    open.target = "_blank";
+    open.rel = "noopener";
+    open.textContent = say("اكتب لي من الموقع", "Write to me on the site");
+    form.replaceWith(open);
+  }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(form);
-    if (!ready) {
-      say("النموذج يشتغل بعد ما تضيف بريدك في config.js", "The form works once you add your email in config.js");
-      return;
-    }
+    if (!ready) return void (status.textContent = say("النموذج يشتغل بعد ما تضيف بريدك في config.js", "The form works once you add your email in config.js"));
     if (!site.formEndpoint) {
-      const subject = (ar ? "رسالة من " : "Message from ") + data.get("name");
+      const subject = say("رسالة من ", "Message from ") + data.get("name");
       const text = data.get("message") + "\n\n" + data.get("name") + "\n" + data.get("email");
       location.href = `mailto:${site.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-      say("جهّزنا رسالتك في برنامج البريد. اضغط إرسال هناك.", "Your message is ready in your email app. Press send there.");
+      status.textContent = say("رسالتك جاهزة في برنامج البريد. اضغط إرسال هناك.", "Your message is ready in your email app. Press send there.");
       return;
     }
-    const button = form.querySelector("button");
+    const button = $("button", form);
     button.disabled = true;
-    say("جارٍ الإرسال…", "Sending…");
+    status.textContent = say("جارٍ الإرسال…", "Sending…");
     try {
       const res = await fetch(site.formEndpoint, { method: "POST", body: data, headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(res.status);
       form.reset();
-      say("وصلت رسالتك، شكرًا لك.", "Your message was sent. Thank you.");
+      status.textContent = say("وصلت رسالتك، شكرًا لك.", "Your message was sent. Thank you.");
     } catch {
-      say("ما انرسلت الرسالة. تأكد من الاتصال وحاول مرة ثانية.", "The message was not sent. Check your connection and try again.");
+      status.textContent = say("ما انرسلت الرسالة. تأكد من الاتصال وحاول مرة ثانية.", "The message was not sent. Check your connection and try again.");
     }
     button.disabled = false;
   });
+
+  /* ---------- الساعة والبداية ---------- */
+  const tick = () => {
+    const d = new Date();
+    const time = d.toLocaleTimeString(ar ? "ar-SA-u-nu-latn" : "en-US", { hour: "numeric", minute: "2-digit" });
+    $("#clock").replaceChildren(...[`${d.getDate()}/${d.getMonth() + 1}`, time].map((text) => {
+      const part = document.createElement("bdi");
+      part.textContent = text;
+      return part;
+    }));
+    const turn = (d.getHours() % 12 + d.getMinutes() / 60) * 30;
+    $("#clock").insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 12V6.500" transform="rotate(${turn} 12 12)"/></svg>`);
+  };
+  tick();
+  setInterval(tick, 10000);
+  addEventListener("resize", layout);
+  WAVE.set(settings.color);
+  applySound();
+  layout();
+  hints();
+  $("#xmb").inert = true; // قبل التشغيل ما يوصلها زر Tab
+  let booted = false;
+  try { booted = sessionStorage.getItem("booted"); sessionStorage.removeItem("booted"); } catch {}
+  if (booted) {
+    start();
+    addEventListener("pointerdown", () => { SOUND.init(); applySound(); }, { once: true });
+    addEventListener("keydown", () => { SOUND.init(); applySound(); }, { once: true });
+  } else $("#boot").focus();
 })();
