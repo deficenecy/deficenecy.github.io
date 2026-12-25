@@ -22,8 +22,5 @@ window.SITE = {
     instagram: "",
     discord: "rr2ot", // اسم المستخدم (الضغط عليه ينسخه)، أو رابط سيرفر
     spotify: "https://open.spotify.com/user/bj4pe0afkc25ob94d28pl3qcf",
-    linkedin: "",
-    telegram: "",
-    whatsapp: "", // مثال: "https://wa.me/9665XXXXXXXX"
   },
 };

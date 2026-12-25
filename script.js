@@ -24,8 +24,7 @@
   if (site.photo) $$("[data-avatar]").forEach((img) => { img.src = document.body.dataset.base + "images/" + site.photo; });
 
   const names = {
-    instagram: ["إنستغرام", "Instagram"], x: ["تويتر", "Twitter"], discord: ["ديسكورد", "Discord"], spotify: ["سبوتيفاي", "Spotify"], telegram: ["تيليجرام", "Telegram"],
-    whatsapp: ["واتساب", "WhatsApp"], linkedin: ["لينكدإن", "LinkedIn"], github: ["GitHub", "GitHub"],
+    instagram: ["إنستغرام", "Instagram"], x: ["تويتر", "Twitter"], discord: ["ديسكورد", "Discord"], spotify: ["سبوتيفاي", "Spotify"], github: ["GitHub", "GitHub"],
   };
   const retro = ["instagram", "x", "discord", "spotify", "github"]; // شعاراتها القديمة في images/app-*.webp
   const friends = $("#friends ul");
