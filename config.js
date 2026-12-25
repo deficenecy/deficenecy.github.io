@@ -18,16 +18,12 @@ window.SITE = {
   // روابط حساباتك كاملة، مثال: "https://x.com/username"
   accounts: {
     x: "",
-    linkedin: "",
     github: "https://github.com/deficenecy",
     instagram: "",
+    discord: "", // اسم المستخدم (الضغط عليه ينسخه)، أو رابط سيرفر
+    spotify: "",
+    linkedin: "",
     telegram: "",
     whatsapp: "", // مثال: "https://wa.me/9665XXXXXXXX"
-  },
-
-  // روابط المشاريع. بدون رابط تظهر عبارة "مشروع خاص"
-  projects: {
-    scraper: "",
-    dashboard: "",
   },
 };

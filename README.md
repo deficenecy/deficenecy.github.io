@@ -6,7 +6,7 @@
 
 | تبي تغيّر | افتح |
 |---|---|
-| البريد، الحسابات، الصورة، روابط المشاريع | `config.js` |
+| البريد، الحسابات، الصورة | `config.js` |
 | النصوص والأقسام العربية | `index.html` |
 | النصوص والأقسام الإنجليزية | `en/index.html` |
 | ألوان الخلفية والموجة | `wave.js` |
@@ -41,8 +41,9 @@ python3 tools/set-domain.py https://your-domain.com
 - صوت الإقلاع وشعار PS3 (صوره الأصلية استخرجها nonovplayxd) وأشكال الأيقونات ملك لشركة سوني، مستخدمة كتحية من معجب وبدون هدف تجاري
 - رمز PlayStation من [Simple Icons](https://simpleicons.org/?q=playstation)
 - أصوات القائمة والكأس: أصوات نظام PS3 الأصلية، ملك لسوني ([المصدر](https://archive.org/details/ps3-xmb-sounds))
-- الخطوط: Zen Kaku Gothic New و IBM Plex Sans Arabic، رخصة SIL Open Font License
+- الخطوط: Zen Kaku Gothic New و Public Sans (للأرقام) و Vazirmatn، رخصة SIL Open Font License
 - أغاني الألعاب: مقاطع قصيرة تُبث من Apple Music، والرابط في صفحة كل لعبة. لتغييرها بدّل `data-theme` في الصفحتين
+- شعارات التطبيقات القديمة (تويتر 2010، إنستغرام 2011، GitHub 2012، سبوتيفاي 2008، ديسكورد 2015) ملك لأصحابها، من [Logopedia](https://logos.fandom.com)
 - أغلفة الألعاب ملك لأصحابها، وتُعرض من متاجر Steam و Microsoft الرسمية
 
 مشروع معجب، ما له علاقة بشركة سوني أو ناشري الألعاب.

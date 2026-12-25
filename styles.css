@@ -1,8 +1,10 @@
-@font-face { font-family: Plex; src: url(fonts/plex-ar-400.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
-@font-face { font-family: Plex; src: url(fonts/plex-ar-600.woff2) format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Vazir; src: url(fonts/vazir-ar.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
 
 @font-face { font-family: Rodin; src: url(fonts/zen-500.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F; }
 @font-face { font-family: Rodin; src: url(fonts/zen-700.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F; }
+/* أرقام Zen أضيق من أرقام الجهاز، وهذي أقرب شكل لها بالقياس */
+@font-face { font-family: Rodin; src: url(fonts/digits-400.woff2) format("woff2"); font-weight: 400; font-display: swap; size-adjust: 97%; unicode-range: U+002F-003A; }
+@font-face { font-family: Rodin; src: url(fonts/digits-700.woff2) format("woff2"); font-weight: 700; font-display: swap; size-adjust: 97%; unicode-range: U+002F-003A; }
 
 :root {
   color-scheme: dark;
@@ -18,9 +20,9 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 html { background: #000530; -webkit-text-size-adjust: 100%; }
-body { margin: 0; color: #fff; font: 17px/1.8 Rodin, Plex, "Segoe UI", Tahoma, sans-serif; }
+body { margin: 0; color: #fff; font: 17px/1.8 Rodin, Vazir, "Segoe UI", Tahoma, sans-serif; }
 :lang(en) body { line-height: 1.65; letter-spacing: .02em; }
-h1, h2, h3, .thin { margin: 0; font-family: Rodin, Plex, Tahoma, sans-serif; font-weight: 400; line-height: 1.4; }
+h1, h2, h3, .thin { margin: 0; font-family: Rodin, Vazir, Tahoma, sans-serif; font-weight: 400; line-height: 1.4; }
 p, ul, dl, dd { margin: 0; padding: 0; list-style: none; }
 a { color: inherit; }
 button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -67,6 +69,7 @@ html:not(.js) .cover { max-width: 100%; }
 .tile::before { content: ""; position: absolute; inset: -55%; border-radius: 50%; background: radial-gradient(closest-side, #ffffff66, #ffffff1f 45%, #fff0); opacity: 0; }
 .tile > * { position: relative; }
 .tile img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+.tile .app { border-radius: 0; }
 .tile.plate { display: grid; place-items: center; }
 .tile.plate img { padding: 10px; background: var(--plate); border-radius: 12px; }
 .tile .badge { position: absolute; width: 52%; height: 52%; top: -20%; inset-inline-start: -32%; }
@@ -88,7 +91,7 @@ html:not(.js) .cover { max-width: 100%; }
 .on-air #clock { opacity: 1; }
 #clock bdi + bdi { margin: 0; }
 /* رموز صغيرة، ومساحة اللمس حولها 40 بكسل */
-#sound, #lang, #full { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; opacity: .75; font: 700 14px/1 Rodin, Plex, sans-serif; text-decoration: none; text-shadow: 0 1px 3px #0009; pointer-events: auto; transition: opacity .3s; }
+#sound, #lang, #full { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; opacity: .75; font: 700 14px/1 Rodin, Vazir, sans-serif; text-decoration: none; text-shadow: 0 1px 3px #0009; pointer-events: auto; transition: opacity .3s; }
 #lang:lang(ar) { font-size: 19px; padding-bottom: 5px; }
 #top > :is(#sound, #lang, #full):is(:hover, :focus-visible) { opacity: 1; }
 .booting:not(.on-air) :is(#sound, #lang):not(:hover, :focus-visible) { opacity: .25; }
@@ -97,7 +100,7 @@ html:not(.js) .cover { max-width: 100%; }
 #sound[aria-pressed="false"] .waves, #sound[aria-pressed="true"] .cross { display: none; }
 /* صندوق الساعة ملتصق بحافة الشاشة */
 #clock { position: absolute; top: max(8px, 5.6vh); inset-inline-end: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 30.8vw; height: clamp(36px, 5.3vh, 60px); padding-inline-end: 5.9vw; border: 1.5px solid #ffffff70; border-inline-end: 0; border-start-start-radius: 5px; border-end-start-radius: 5px; background: linear-gradient(#ffffff14, #00000014); box-shadow: inset 0 0 12px #ffffff1a; font-size: clamp(16px, 2.6vh, 29px); white-space: nowrap; text-shadow: 0 1px 3px #0008; }
-#clock svg { width: 1.25em; height: 1.25em; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+#clock svg { width: 1.25em; height: 1.25em; fill: #00000038; stroke: #fff; stroke-width: 2.9; }
 #hints { position: fixed; z-index: 6; inset: auto 0 0; display: flex; justify-content: center; gap: 12px; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); opacity: 0; transition: opacity .8s; pointer-events: none; }
 .on-air #hints { opacity: 1; }
 .skilled:not(.reading, .choosing, .guide) #hints { opacity: 0; visibility: hidden; }
@@ -120,7 +123,7 @@ html:not(.js) .cover { max-width: 100%; }
 .page > header :is(.tile, .icon) { flex: none; width: 34px; height: 34px; margin: 0; transform: none; }
 .page > header .tile::before { display: none; }
 .page h3 { font-size: clamp(18px, 2.9vh, 28px); text-shadow: 0 1px 4px #0008; }
-.page h4 { margin-block: 28px 6px; font: 300 20px/1.5 Rodin, Plex, sans-serif; }
+.page h4 { margin-block: 28px 6px; font: 300 20px/1.5 Rodin, Vazir, sans-serif; }
 .page > :is(p, h4, form, ul, .card) { width: min(100%, 44em); margin-inline: auto; }
 .page p + p { margin-top: 14px; }
 /* الاسم على جهة والقيمة على الجهة الثانية، يلتقون في نص الشاشة */
@@ -130,13 +133,13 @@ html:not(.js) .cover { max-width: 100%; }
 .cover { display: block; width: min(70%, 44vh, 320px); aspect-ratio: 460 / 215; object-fit: cover; margin: 0 auto 24px; border: 1px solid #fff6; border-radius: 6px; }
 .card { display: flex; align-items: center; gap: 28px; margin-bottom: 26px; }
 .card img, .card .icon { flex: none; width: 128px; height: 128px; border-radius: 10px; object-fit: cover; border: 2px solid #fffc; }
-.card b { display: block; font: 300 30px/1.4 Rodin, Plex, sans-serif; }
+.card b { display: block; font: 300 30px/1.4 Rodin, Vazir, sans-serif; }
 .status::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-inline-end: 9px; border-radius: 50%; background: #5fe08a; box-shadow: 0 0 9px #5fe08a; }
 .go { display: inline-flex; align-items: center; min-height: 48px; margin-top: 22px; padding: 6px 24px; border: 1px solid #fffc; border-radius: 24px; background: #ffffff1f; text-decoration: none; transition: background-color .2s; }
 .go:hover { background: #ffffff45; }
 form { display: grid; gap: 16px; }
 label { display: grid; gap: 6px; }
-input, textarea { width: 100%; min-height: 48px; padding: 9px 14px; border: 1px solid #fff9; border-radius: 6px; background: #0006; color: #fff; font: 17px/1.6 Plex, Tahoma, sans-serif; user-select: text; -webkit-user-select: text; }
+input, textarea { width: 100%; min-height: 48px; padding: 9px 14px; border: 1px solid #fff9; border-radius: 6px; background: #0006; color: #fff; font: 17px/1.6 Vazir, Tahoma, sans-serif; user-select: text; -webkit-user-select: text; }
 textarea { min-height: 120px; resize: vertical; }
 form .go { justify-self: start; margin: 0; }
 .cups li { display: flex; align-items: center; gap: 18px; padding: 12px 0; border-top: 1px solid #fff3; }
@@ -186,10 +189,7 @@ form .go { justify-self: start; margin: 0; }
 
 /* شاشة التشغيل */
 #boot { z-index: 9; width: 100%; display: grid; place-content: center; justify-items: center; gap: 26px; background: #000; transition: background-color .3s, opacity .9s, visibility .9s; }
-#boot .power { width: 112px; height: 112px; padding: 4px; border-radius: 50%; border: 1px solid #ffffff40; background: radial-gradient(circle at 50% 30%, #2b2b2e, #0c0c0d 70%); position: relative; transition: opacity .5s; }
-#boot .power img { display: block; width: 100%; height: 100%; border-radius: 50%; }
-#boot .power::after { content: ""; position: absolute; left: 50%; bottom: -16px; width: 26px; height: 4px; margin-left: -13px; border-radius: 2px; background: #ff2b2b; box-shadow: 0 0 14px 3px #ff2b2b; animation: standby 2.6s ease-in-out infinite; }
-#boot .ask { font-size: 17px; transition: opacity .4s; }
+#boot .ask { font-size: clamp(20px, 2.9vh, 30px); letter-spacing: .03em; transition: opacity .4s; animation: standby 2.6s ease-in-out infinite; }
 #boot h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* شعار التشغيل: نفس مكانه وتوقيته في الجهاز، ينمسح من اليسار لليمين ثم يختفي بنفس الاتجاه */
 #boot .ps3, #boot .ps3-name { position: absolute; left: 58.12%; top: calc(45.19% - 6.25vw); width: 35.89%; aspect-ratio: 2; opacity: 0; -webkit-mask: linear-gradient(90deg, #0000 20%, #000 40% 60%, #0000 80%) 100% 0 / 500% 100%; mask: linear-gradient(90deg, #0000 20%, #000 40% 60%, #0000 80%) 100% 0 / 500% 100%; }
@@ -204,11 +204,9 @@ form .go { justify-self: start; margin: 0; }
 @keyframes sharpen { 0%, 45% { filter: blur(.13vw); } 100% { filter: none; } }
 @keyframes notice { 0%, 100% { opacity: 0; } 4%, 96% { opacity: 1; } }
 @keyframes standby { 50% { opacity: .45; } }
-.booting #boot .power::after { background: #45ff7a; box-shadow: 0 0 14px 3px #45ff7a; animation: none; }
-.booting #boot .ask { opacity: 0; }
+.booting #boot .ask { opacity: 0; animation: none; }
 .hello #boot { background: #0000; }
 .hello:not(.on-air) :is(#sound, #lang, #full):not(:hover, :focus-visible) { opacity: 0; }
-.hello #boot .power { opacity: 0; }
 .on-air #boot { opacity: 0; visibility: hidden; }
 
 @media (max-width: 700px) {

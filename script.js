@@ -24,18 +24,25 @@
   if (site.photo) $$("[data-avatar]").forEach((img) => { img.src = document.body.dataset.base + "images/" + site.photo; });
 
   const names = {
-    x: ["إكس", "X"], instagram: ["إنستغرام", "Instagram"], telegram: ["تيليجرام", "Telegram"],
+    instagram: ["إنستغرام", "Instagram"], x: ["تويتر", "Twitter"], discord: ["ديسكورد", "Discord"], spotify: ["سبوتيفاي", "Spotify"], telegram: ["تيليجرام", "Telegram"],
     whatsapp: ["واتساب", "WhatsApp"], linkedin: ["لينكدإن", "LinkedIn"], github: ["GitHub", "GitHub"],
   };
+  const retro = ["instagram", "x", "discord", "spotify", "github"]; // شعاراتها القديمة في images/app-*.webp
   const friends = $("#friends ul");
   function addLink(symbol, title, sub, url) {
+    const handle = url && !/^(https?|mailto):/.test(url); // حساب ديسكورد ما له رابط، فالضغط ينسخ الاسم
     const li = document.createElement("li");
     li.className = "item";
     const link = document.createElement("a");
     link.className = "open";
-    if (url) link.href = url; else link.setAttribute("role", "link");
-    if (url && !url.startsWith("mailto:")) { link.target = "_blank"; link.rel = "me noopener"; }
-    link.innerHTML = `<span class="tile">${icon(symbol)}</span><span class="text"><h3></h3><p dir="auto"></p></span>`;
+    if (url && !handle) link.href = url; else link.setAttribute("role", handle ? "button" : "link");
+    if (handle) link.onclick = async () => {
+      try { await navigator.clipboard.writeText(url); } catch { return; }
+      $("p", link).textContent = say("انتسخ: ", "Copied: ") + url;
+      setTimeout(() => { $("p", link).textContent = sub; }, 2000);
+    };
+    if (link.href && !url.startsWith("mailto:")) { link.target = "_blank"; link.rel = "me noopener"; }
+    link.innerHTML = `<span class="tile">${retro.includes(symbol) ? `<img class="app" src="${document.body.dataset.base}images/app-${symbol}.webp" width="192" height="192" alt="">` : icon(symbol)}</span><span class="text"><h3></h3><p dir="auto"></p></span>`;
     $("h3", link).textContent = title;
     $("p", link).textContent = sub;
     li.append(link);
@@ -45,17 +52,9 @@
   for (const key in names) {
     const url = site.accounts?.[key];
     const title = names[key][ar ? 0 : 1];
-    if (url) addLink("face", title, url.replace(/^https?:\/\/(www\.)?/, ""), url);
-    else if (preview) addLink("face", title, say("فاضي. أضف الرابط في config.js، والزوار ما يشوفون هذا السطر", "Empty. Add the link in config.js. Visitors don't see this line"));
-  }
-  for (const el of $$("[data-project]")) {
-    const url = site.projects?.[el.dataset.project];
-    if (!url) continue;
-    const a = document.createElement("a");
-    a.className = "go";
-    a.href = url;
-    a.textContent = say("افتح المشروع", "Open project");
-    el.replaceWith(a);
+    const symbol = retro.includes(key) ? key : "face";
+    if (url) addLink(symbol, title, url.replace(/^https?:\/\/(www\.)?/, ""), url);
+    else if (preview) addLink(symbol, title, say("فاضي. أضف الرابط في config.js، والزوار ما يشوفون هذا السطر", "Empty. Add the link in config.js. Visitors don't see this line"));
   }
 
   /* ---------- القائمة ---------- */
@@ -216,7 +215,7 @@
       if (swap && !framed) history.replaceState({ page: li.id }, "", "#" + li.id); else remember({ page: li.id }, "#" + li.id);
       SOUND.play("enter");
       showPage(li.id);
-    } else if ($(".open", li).href) {
+    } else if ($(".open", li).href || $(".open", li).onclick) {
       SOUND.play("enter");
       $(".open", li).click();
     }
@@ -403,7 +402,7 @@
     code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("كأس مخفي: أشهر شفرة أزرار في تاريخ الألعاب", "Hidden: the most famous button code in gaming")],
     platinum: ["#a9dcf5", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies")],
   };
-  const won = new Set(memory.get("cups") || []);
+  const won = new Set((memory.get("cups") || []).filter((id) => cups[id]));
   const queue = [];
   let toasting = false;
   function win(id) {
@@ -654,14 +653,14 @@
   /* ---------- الساعة والبداية ---------- */
   const tick = () => {
     const d = new Date();
-    const time = d.toLocaleTimeString(ar ? "ar-SA-u-nu-latn" : "en-US", { hour: "numeric", minute: "2-digit" });
+    const time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
     $("#clock").replaceChildren(...[`${d.getDate()}/${d.getMonth() + 1}`, time].map((text) => {
       const part = document.createElement("bdi");
       part.textContent = text;
       return part;
     }));
     const turn = (d.getHours() % 12 + d.getMinutes() / 60) * 30;
-    $("#clock").insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 12V6.500" transform="rotate(${turn} 12 12)"/></svg>`);
+    $("#clock").insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.400"/><path d="M12 13.200V5.800" transform="rotate(${turn} 12 12)"/><path d="M12 13.200V2.500" transform="rotate(${d.getMinutes() * 6} 12 12)"/></svg>`);
   };
   tick();
   setInterval(tick, 10000);
