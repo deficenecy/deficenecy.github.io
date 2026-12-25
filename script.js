@@ -53,7 +53,9 @@
     const url = site.accounts?.[key];
     const title = names[key][ar ? 0 : 1];
     const symbol = retro.includes(key) ? key : "face";
-    if (url) addLink(symbol, title, url.replace(/^https?:\/\/(www\.)?/, ""), url);
+    // رابط سبوتيفاي رموز طويلة، فيظهر بداله كلام
+    const sub = key === "spotify" ? say("وش أسمع", "What I listen to") : url?.replace(/^https?:\/\/(www\.)?/, "").replace(/^(x|instagram)\.com\//, "@");
+    if (url) addLink(symbol, title, sub, url);
     else if (preview) addLink(symbol, title, say("فاضي. أضف الرابط في config.js، والزوار ما يشوفون هذا السطر", "Empty. Add the link in config.js. Visitors don't see this line"));
   }
 

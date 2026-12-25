@@ -17,11 +17,11 @@ window.SITE = {
 
   // روابط حساباتك كاملة، مثال: "https://x.com/username"
   accounts: {
-    x: "",
+    x: "https://x.com/a6l8",
     github: "https://github.com/deficenecy",
     instagram: "",
-    discord: "", // اسم المستخدم (الضغط عليه ينسخه)، أو رابط سيرفر
-    spotify: "",
+    discord: "rr2ot", // اسم المستخدم (الضغط عليه ينسخه)، أو رابط سيرفر
+    spotify: "https://open.spotify.com/user/bj4pe0afkc25ob94d28pl3qcf",
     linkedin: "",
     telegram: "",
     whatsapp: "", // مثال: "https://wa.me/9665XXXXXXXX"
