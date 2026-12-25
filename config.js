@@ -17,7 +17,7 @@ window.SITE = {
 
   // أصدقاؤك، يظهرون أول قسم الأصدقاء بصورهم من GitHub. تبي تضيف واحد؟ انسخ السطر وغيّر الاسم واليوزر
   friends: [
-    { name: "تركي", nameEn: "Turki", github: "0DE" },
+    { name: "تركي", nameEn: "Turki", github: "9de" },
   ],
 
   // روابط حساباتك كاملة، مثال: "https://x.com/username"
