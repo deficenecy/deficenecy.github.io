@@ -170,15 +170,21 @@
   }, true);
 
   const art = $("#art");
+  // توقيت اللعبة من لحظة الوقوف عليها: الخلفية، ثم الأغنية بعد ثانيتين (WAIT في sound.js)، ثم الفيديو
+  const ART_AT = 1500, CLIP_AT = 3250;
   let artOf = "", artTimer = 0;
   const showArt = () => {
     const id = view === "off" ? "" : selected().id;
     if (id !== artOf) {
       artOf = id;
       clearTimeout(artTimer);
-      const show = () => { for (const img of $$("img", art)) img.classList.toggle("on", img.dataset.for === artOf); };
+      const show = () => {
+        for (const img of $$("img", art)) img.classList.toggle("on", img.dataset.for === artOf);
+        document.getElementById(artOf)?.classList.add("inserted"); // ديسك اللعبة يتبدل بغلافها
+      };
+      $$(".inserted").forEach((li) => li.classList.remove("inserted"));
       for (const img of $$("img", art)) img.classList.remove("on");
-      if (id && selected().dataset.art) artTimer = setTimeout(show, 2500);
+      if (id && selected().dataset.art) artTimer = setTimeout(show, ART_AT);
     }
     SOUND.theme(id ? selected().dataset.theme : "");
     // أغاني القسم تتحمل من أول ما توصله
@@ -473,14 +479,13 @@
   // زر المثلث على الصديق
   const palOf = (li) => pals.find((f) => f.github === li.dataset.pal);
   panels.friend = {
-    value: () => "list",
-    list: [["sort", say("ترتيب حسب", "Sort By")], ["list", say("قائمة الرسائل", "Message List")], ["create", say("إنشاء رسالة", "Create Message")], ["chat", say("بدء محادثة جديدة", "Start New Chat")], ["delete", say("حذف", "Delete")], ["profile", say("الملف الشخصي", "Profile")]],
+    value: () => "profile",
+    list: [["sort", say("ترتيب حسب", "Sort By")], ["profile", say("الملف الشخصي", "Profile")], ["delete", say("حذف", "Delete")]],
     pick(v) {
       const li = selected(), pal = palOf(li);
       if (v === "sort") { openPanel("sort", false); return "leaving"; }
       if (v === "profile") { $(".open", li).click(); return; }
-      if (v === "chat") { hidePanel(); goTo("message"); enter(true); return "leaving"; }
-      after = { list: () => messageList(pal), create: () => compose({ to: pal.github }), delete: () => removePal(pal) }[v];
+      after = () => removePal(pal);
       if (history.state?.panel) history.back(); else { hidePanel(); runAfter(); }
       return "leaving";
     },
@@ -605,7 +610,6 @@
     about: ["bronze", say("تشرّفنا", "Nice to meet you"), say("افتح صفحة عني", "Open the About page")],
     maker: ["bronze", say("شفت الورشة", "Workshop visitor"), say("افتح واحد من مشاريعي", "Open one of my projects")],
     gamer: ["bronze", say("من الجيل نفسه", "Same generation"), say("افتح لعبة من ألعابي", "Open one of my games")],
-    mail: ["bronze", say("وصلت الرسالة", "Message received"), say("افتح الرسالة اللي توصلك من تركي", "Open the message Turki sends you")],
     guest: ["bronze", say("صار لك مكان", "Make yourself at home"), say("سوّ لك مستخدم جديد في الجهاز", "Create your own user on this system")],
     store: ["bronze", say("جولة في المتجر", "Window shopping"), say("ادخل PlayStation®Store", "Enter PlayStation®Store")],
     tour: ["silver", say("لفّيت الجهاز كله", "Full tour"), say("مر على كل أقسام القائمة", "Visit every section of the menu")],
@@ -747,29 +751,8 @@
     wired = true;
     root.classList.add("wired");
     status();
-    news();
-  }
-  const tips = [
-    say("وقّف على أي لعبة شوي ويشتغل فيديوها", "Stay on a game for a moment to watch it play"),
-    say("سوّ لك يوزر من قسم المستخدمين", "Create your own user under Users"),
-    say("اجمع كل الكؤوس ويطلع لك البلاتينيوم", "Earn every trophy to unlock the Platinum"),
-    say("غيّر لون الخلفية من إعدادات السمة", "Change the background color in Theme Settings"),
-  ];
-  async function news() {
-    const line = $("#news span"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const rest = (ms) => new Promise((done) => setTimeout(done, ms));
-    for (let i = 0; ; i++) {
-      const waiting = mails.find((m) => m.unread);
-      line.textContent = waiting && i % 2 === 0 ? say("رسالة جديدة من ", "New message from ") + waiting.other.name : tips[i % tips.length];
-      if (calm) { await rest(9000); continue; }
-      const width = line.offsetWidth;
-      if (!width) { await rest(2000); continue; }
-      const move = line.animate([{ transform: "none" }, { transform: `translateX(${-side * width}px)` }], { delay: 400, duration: width / (innerWidth <= 700 ? 40 : innerWidth * 0.055) * 1000, fill: "both" });
-      await move.finished.catch(() => {});
-      line.textContent = "";
-      move.cancel();
-      await rest(1500);
-    }
+    // اللي جمع كل الكؤوس قبل ما ينقص عددها ياخذ البلاتينيوم
+    if (won.size === Object.keys(cups).length - 1 && !won.has("platinum")) win("platinum");
   }
 
   /* ---------- شاشات السؤال ---------- */
@@ -1133,20 +1116,21 @@
     if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
     clipBox?.remove();
     clipBox = null;
-    if (id) clipTimer = setTimeout(() => startClip(li), 6500);
+    if (id) clipTimer = setTimeout(() => startClip(li), ART_AT); // يتحمّل مخفي ويطلع في وقته
   }
   function startClip(li) {
     const url = li.dataset.clip;
     const box = clipBox = document.createElement("span");
     box.className = "clip";
     $(".tile", li).append(box);
+    const due = performance.now() + CLIP_AT - ART_AT;
+    const reveal = (then) => setTimeout(() => { if (clipBox === box) { box.classList.add("on"); then?.(); } }, Math.max(0, due - performance.now()));
     if (url.endsWith("-")) { // ماينكرافت ما له فيديو رسمي للنسخة، فتمشي صوره
       const shots = [1, 2, 3, 4, 5].map((n) => Object.assign(new Image(), { src: url + n + ".webp", alt: "" }));
       box.append(...shots);
       let i = 0;
       const next = () => { shots.forEach((s, j) => s.classList.toggle("on", j === i % 5)); i++; };
-      shots[0].decode().catch(() => {}).then(() => { box.classList.add("on"); next(); });
-      clipLoop = setInterval(next, 2600);
+      shots[0].decode().catch(() => {}).then(() => reveal(() => { next(); clipLoop = setInterval(next, 2600); }));
       return;
     }
     const [from, to] = (url.split("#t=")[1] || "").split(",").map(Number);
@@ -1157,7 +1141,7 @@
     video.setAttribute("playsinline", "");
     video.disableRemotePlayback = true;
     if (to) video.ontimeupdate = () => { if (video.currentTime >= to) video.currentTime = from; };
-    video.onplaying = () => box.classList.add("on");
+    video.onplaying = () => reveal();
     video.src = url;
     box.append(video);
     video.play().catch(() => {});
@@ -1347,52 +1331,11 @@
     options();
   });
 
-  /* ---------- نموذج الرسالة ---------- */
-  const form = $("#form"), result = $("#status");
-  if (!ready && !preview) {
-    $("#message").remove();
-    const last = cats[cats.length - 1];
-    last.all = $$(".item", friends);
-    last.items = last.all.filter((li) => !li.dataset.in);
-    last.at--;
-  }
   if (framed) {
     root.classList.add("framed");
     $("#full").hidden = false;
     $$('a[href^="mailto:"]').forEach((a) => { a.target = "_blank"; });
-    // X يمنع إرسال النماذج داخل التغريدة، فنفتح صفحة الرسالة في الموقع
-    const open = document.createElement("a");
-    open.className = "go";
-    open.href = "./#" + form.closest(".page").id.slice(5);
-    open.target = "_blank";
-    open.rel = "noopener";
-    open.textContent = say("اكتب لي من الموقع", "Write to me on the site");
-    form.replaceWith(open);
   }
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const data = new FormData(form);
-    if (!ready) return void (result.textContent = say("النموذج يشتغل بعد ما تضيف بريدك في config.js", "The form works once you add your email in config.js"));
-    if (!site.formEndpoint) {
-      const subject = say("رسالة من ", "Message from ") + data.get("name");
-      const text = data.get("message") + "\n\n" + data.get("name") + "\n" + data.get("email");
-      location.href = `mailto:${site.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-      result.textContent = say("رسالتك جاهزة في برنامج البريد. اضغط إرسال هناك.", "Your message is ready in your email app. Press send there.");
-      return;
-    }
-    const button = $("button", form);
-    button.disabled = true;
-    result.textContent = say("جارٍ الإرسال…", "Sending…");
-    try {
-      const res = await fetch(site.formEndpoint, { method: "POST", body: data, headers: { Accept: "application/json" } });
-      if (!res.ok) throw new Error(res.status);
-      form.reset();
-      result.textContent = say("وصلت رسالتك، شكرًا لك.", "Your message was sent. Thank you.");
-    } catch {
-      result.textContent = say("ما انرسلت الرسالة. تأكد من الاتصال وحاول مرة ثانية.", "The message was not sent. Check your connection and try again.");
-    }
-    button.disabled = false;
-  });
 
   /* ---------- الساعة والبداية ---------- */
   const tick = () => {

@@ -49,6 +49,7 @@ html:not(.js) .cat span { font-size: 28px; }
 
 /* خلفية اللعبة المحددة، مثل ما كانت تطلع في القائمة */
 #art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s; }
+#art img[data-for="silenthill2"] { object-position: 84% 0; } /* جيمس يبقى ظاهر في الجوال */
 #art img.on { opacity: 1; }
 #art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, #000c 20%, #0008 60%, #0003); opacity: 0; transition: opacity .9s; }
 :lang(en) #art::after { background: linear-gradient(to right, #000c 20%, #0008 60%, #0003); }
@@ -83,6 +84,11 @@ html:not(.js) .cover { max-width: 100%; }
 .sel .tile.wide { --w: var(--game); }
 .sel .tile.wide + .text { padding-inline-start: calc(var(--game) / 2 + 1.6vw); }
 .tile.wide img { border: 1px solid #fff8; }
+/* لعبة الشريط: الديسك أول، وبعدها غلافها */
+.tile.wide .disc { position: absolute; inset: 0; padding: 2%; border: 0; border-radius: 0; object-fit: contain; }
+.tile.wide:has(.disc) > img { transition: opacity .3s; }
+.tile.wide .disc + img, .inserted .tile.wide .disc { opacity: 0; }
+.inserted .tile.wide .disc + img { opacity: 1; }
 .text { padding-inline-start: var(--text); }
 .text h3 { font-size: clamp(18px, 2.9vh, 36px); line-height: 1.35; opacity: .52; text-shadow: 0 1px 4px #0008; }
 .text p { max-width: 46ch; font-size: clamp(14px, 1.9vh, 20px); line-height: 1.5; opacity: 0; height: 0; text-shadow: 0 1px 4px #000c; }
@@ -342,9 +348,7 @@ form .go { justify-self: start; margin: 0; }
 .shelf button.in::before { display: none; }
 .shelf :is(img, .front) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; }
 .shelf .in :is(img, .front), .shelf button.in > * { opacity: 1; }
-.shelf img { object-fit: cover; object-position: 50% 80%; }
-.shelf [data-go="badcompany2"] img { object-position: 50% 26%; }
-.shelf [data-go="minecraft"] img { object-position: 50% 0; }
+.shelf img { object-fit: cover; }
 .shelf .front { overflow: hidden; background: linear-gradient(160deg, #3f8edb, #1c5cb4 55%, #0f3f90); }
 .front b { position: absolute; inset: 7% 6% auto; text-align: left; white-space: nowrap; font-weight: 400; font-size: clamp(8px, 1.12vw, 22px); line-height: 1.3; }
 .front strong { margin-inline-start: .2em; }

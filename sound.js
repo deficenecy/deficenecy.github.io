@@ -46,7 +46,7 @@ window.SOUND = (() => {
   }
 
   // القائمة نفسها بدون موسيقى مثل الجهاز. أغنية اللعبة تبدأ لما توقف عليها شوي، وتخفت كلها قبل ما تبدأ الثانية
-  const WAIT = 2500;
+  const WAIT = 2000;
   let theme = "", current = "", themeGain, themeTimer = 0;
   function syncTheme() {
     if (!ctx) return;
@@ -61,6 +61,7 @@ window.SOUND = (() => {
       themeGain = null;
     }
     if (!url) return;
+    decode(url); // تتجهز من الحين عشان تبدأ في وقتها
     themeTimer = setTimeout(async () => {
       const buffer = await decode(url);
       if (current !== url) return;
@@ -76,7 +77,7 @@ window.SOUND = (() => {
       themeGain = ctx.createGain();
       themeGain.source = source;
       themeGain.gain.value = 0;
-      themeGain.gain.setTargetAtTime(level, ctx.currentTime, 0.8);
+      themeGain.gain.setTargetAtTime(level, ctx.currentTime, 0.25);
       source.connect(themeGain).connect(music);
       source.start();
     }, WAIT);

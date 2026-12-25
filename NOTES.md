@@ -7,7 +7,7 @@
 | تبي تغيّر | افتح |
 |---|---|
 | البريد، الحسابات، الصورة | `config.js` |
-| الأصدقاء، والرسائل اللي بينكم | `config.js` (قسم `friends` وقسم `messages`) |
+| الأصدقاء | `config.js` (قسم `friends`) |
 | النصوص والأقسام العربية | `index.html` |
 | النصوص والأقسام الإنجليزية | `en/index.html` |
 | ألوان الخلفية والموجة | `wave.js` |
@@ -48,9 +48,10 @@ python3 tools/set-domain.py https://your-domain.com
 - شعارات التطبيقات القديمة (تويتر 2010، إنستغرام 2011، GitHub 2012، سبوتيفاي 2008، ديسكورد 2015) ملك لأصحابها، من [Logopedia](https://logos.fandom.com)
 - مقاطع اللعب: من المقاطع الرسمية في متجر Steam، تُبث منه مباشرة. لتغييرها بدّل `data-clip` في الصفحتين، والأرقام بعد `#t=` هي بداية المقطع ونهايته بالثواني
 - صور اللعب في Minecraft: صور نسخة PS3 الرسمية، ملك لأصحابها
-- Silent Hill 2: الغلاف الأصلي لنسخة PS2 (2001)، والخلفية من متجر Xbox، ومقطع اللعب من تسجيل لنسخة PS3 في [أرشيف الإنترنت](https://archive.org/details/PS3_Longplay_067_Silent_Hill_2_HD). كلها ملك لـ Konami
-- صور الكؤوس: صور نظام PS3 الأصلية من مشروع [MaXMB](https://github.com/MaxiBono/MaXMB)، ملك لسوني
-- كيبورد الجهاز وشاشات الرسائل: مرسومة بالقياس من صور وفيديو لجهاز PS3 حقيقي
+- Silent Hill 2: الغلاف من خلفية Konami الرسمية (2001) من [Silent Hill Memories](https://silenthillmemories.net)، والخلفية والشعار من [LaunchBox](https://gamesdb.launchbox-app.com/games/details/4542)، ومقطع اللعب من تسجيل لنسخة PS3 في [أرشيف الإنترنت](https://archive.org/details/PS3_Longplay_067_Silent_Hill_2_HD). كلها ملك لـ Konami
+- صور المتجر `store-*.webp`: مركّبة من صور الألعاب وشعاراتها الرسمية في Steam و minecraft.wiki، ملك لأصحابها
+- صور الكؤوس وديسك اللعبة: صور نظام PS3 الأصلية من مشروع [MaXMB](https://github.com/MaxiBono/MaXMB)، ملك لسوني
+- كيبورد الجهاز: مرسومة بالقياس من صور وفيديو لجهاز PS3 حقيقي
 - قسم الشبكة ولوحة المتجر وبطاقات الأصدقاء: مقاساتها وحركتها من فيديو لنظام PS3 الإصدار 3.00. الشعارات ملك لسوني، ولا يوجد متجر حقيقي في الموقع
 - عداد الزوار: [Abacus](https://abacus.jasoncameron.dev)، يحفظ أرقام بس
 - صور الألعاب ملك لأصحابها، وتُعرض من متجر Steam. صورة Minecraft هي صورتها الأصلية في قائمة PS3 (من minecraft.wiki)
