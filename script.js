@@ -111,13 +111,13 @@
     const inside = cats[now].outer;
     root.classList.toggle("inside", !!inside);
     const phone = w <= 700, short = h <= 520;
-    const x0 = phone ? 62 : w * 0.288;
-    const y0 = short ? h * 0.36 : h * (phone ? 0.27 : 0.27);
-    const stepX = phone ? 92 : w * 0.106;
-    const stepY = short ? 50 : phone ? 58 : h * 0.076;
-    const under = short ? 82 : phone ? 112 : h * 0.205;
-    const above = short ? 62 : phone ? 76 : h * 0.152;
-    const extra = short ? 18 : phone ? 26 : h * 0.082;
+    const x0 = phone ? 62 : w * 0.294;
+    const y0 = h * (short ? 0.36 : phone ? 0.27 : 0.252);
+    const stepX = phone ? 92 : w * 0.105;
+    const stepY = short ? 50 : phone ? 58 : h * 0.074;
+    const under = short ? 82 : phone ? 112 : h * 0.201;
+    const above = short ? 62 : phone ? 76 : h * 0.155;
+    const extra = short ? 18 : phone ? 26 : h * 0.088;
     cats.forEach((cat, i) => {
       const x = x0 + (i - now) * stepX;
       const active = i === now;
@@ -293,8 +293,8 @@
   });
 
   /* ---------- الإعدادات ---------- */
-  const settings = { color: 7, sound: true, music: true, ...memory.get("setup") };
-  const save = () => memory.set("setup", settings);
+  const settings = { color: WAVE.ORIGINAL, sound: true, music: true, ...memory.get("settings") };
+  const save = () => memory.set("settings", settings);
   const applySound = () => {
     SOUND.set("sound", settings.sound);
     SOUND.set("music", settings.music);
@@ -313,7 +313,8 @@
     music: onOff("music"),
     color: {
       value: () => settings.color,
-      list: [7, 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11].map((i) => [i, i === 7 ? say("الأصلي", "Original") : ar ? WAVE.colors[i].ar : WAVE.colors[i].en, `rgb(${WAVE.colors[i].rgb[1]})`]).concat([[-1, say("يتغير تلقائيًا", "Changes by itself")]]),
+      list: [WAVE.ORIGINAL, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13].map((i) => [i, ar ? WAVE.colors[i].ar : WAVE.colors[i].en, WAVE.colors[i].chip]),
+      peek: WAVE.set, // الخلفية تتغير وأنت تمر على الألوان، قبل ما تختار
       pick(v) { settings.color = v; WAVE.set(v); },
     },
     language: {
@@ -340,17 +341,17 @@
   const panel = $("#panel");
   function openPanel(name, fresh = true) {
     if (fresh) remember({ panel: name });
-    const { value, list, pick } = panels[name];
+    const { value, list, pick, peek } = panels[name];
     panel.setAttribute("aria-label", name === "options" ? say("خيارات", "Options") : $(`[data-panel="${name}"] h3`).textContent);
     panel.replaceChildren(...list.map(([v, label, swatch]) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = label;
+      if (swatch) { button.setAttribute("aria-label", label); button.title = label; } else button.textContent = label;
       if (swatch) button.style.setProperty("--swatch", swatch);
       button.setAttribute("role", "menuitemradio");
       button.setAttribute("aria-checked", v === value());
       button.onclick = () => { SOUND.play("enter"); if (pick(v) === "leaving") return; save(); layout(); closePanel(); };
-      button.onfocus = () => align(button);
+      button.onfocus = () => { align(button); peek?.(v); };
       return button;
     }));
     view = "panel";
@@ -364,6 +365,7 @@
   // الرجوع من المتصفح يقفل القائمة الجانبية بدل ما يطلع من الموقع
   function closePanel() { if (history.state?.panel) history.back(); else hidePanel(); }
   function hidePanel() {
+    WAVE.set(settings.color);
     panel.classList.remove("on");
     root.classList.remove("choosing");
     $("#xmb").inert = false;
@@ -439,7 +441,6 @@
     view = "boot";
     SOUND.init();
     applySound();
-    SOUND.play("power");
     root.classList.add("booting");
     const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (quick) { bootTimers = [setTimeout(start, 600)]; return; }
@@ -449,7 +450,7 @@
         SOUND.play("boot");
         WAVE.intro();
       }, 600),
-      setTimeout(start, 11500),
+      setTimeout(start, 14400),
     ];
   }
   function start() {

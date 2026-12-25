@@ -41,9 +41,7 @@ python3 tools/set-domain.py https://your-domain.com
 - صوت الإقلاع وشعار PS3 (صوره الأصلية استخرجها nonovplayxd) وأشكال الأيقونات ملك لشركة سوني، مستخدمة كتحية من معجب وبدون هدف تجاري
 - رمز PlayStation من [Simple Icons](https://simpleicons.org/?q=playstation)
 - أصوات القائمة والكأس: أصوات نظام PS3 الأصلية، ملك لسوني ([المصدر](https://archive.org/details/ps3-xmb-sounds))
-- صوت زر التشغيل: [Interface Sounds](https://kenney.nl/assets/interface-sounds) من Kenney، CC0
-- الموسيقى: [Ambient Relaxing Loop](https://opengameart.org/content/ambient-relaxing-loop) من isaiah658، CC0
-- الخطوط: M PLUS 1p و IBM Plex Sans Arabic، رخصة SIL Open Font License
+- الخطوط: Zen Kaku Gothic New و IBM Plex Sans Arabic، رخصة SIL Open Font License
 - أغاني الألعاب: مقاطع قصيرة تُبث من Apple Music، والرابط في صفحة كل لعبة. لتغييرها بدّل `data-theme` في الصفحتين
 - أغلفة الألعاب ملك لأصحابها، وتُعرض من متاجر Steam و Microsoft الرسمية
 

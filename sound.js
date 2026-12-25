@@ -4,12 +4,12 @@
 */
 window.SOUND = (() => {
   const folder = document.body.dataset.base + "sounds/";
-  const files = { move: "select.wav", enter: "select.wav", back: "back.wav", cup: "trophy.wav", power: "power.wav", boot: "boot.mp3", music: "music.mp3" };
+  const files = { move: "select.wav", enter: "select.wav", back: "back.wav", cup: "trophy.wav", boot: "boot.mp3" };
   // ملفات الجهاز الأصلية هادية جدًا، فترتفع هنا بدون ما تتعدل
-  const volume = { move: 5, enter: 5, back: 6.5, cup: 0.9, power: 0.7, boot: 1, music: 0.55 };
+  const volume = { move: 5, enter: 5, back: 6.5, cup: 0.9, boot: 1 };
   const state = { sound: true, music: true };
-  const raw = {}, ready = {}, playing = {}, skipped = new Set(), tracks = new Set();
-  let ctx, master, music, ambient, timer = 0, run = 0, wanted = false;
+  const raw = {}, ready = {}, playing = {}, skipped = new Set();
+  let ctx, master, music, wanted = false;
 
   // التحميل بعد ما تفتح الصفحة، عشان ما يأخرها
   const load = (name) => (raw[name] ||= fetch(files[name] ? folder + files[name] : name).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).catch(() => null));
@@ -30,8 +30,6 @@ window.SOUND = (() => {
     music = ctx.createGain();
     music.gain.value = 0;
     music.connect(master);
-    ambient = ctx.createGain();
-    ambient.connect(music);
     Object.keys(files).forEach(decode);
   }
   async function start(name, out = master) {
@@ -47,23 +45,7 @@ window.SOUND = (() => {
     return { gain, buffer, source };
   }
 
-  // المقطع يتداخل مع نفسه، فما تحس متى خلص ومتى بدأ
-  const OVERLAP = 3;
-  async function loop() {
-    const mine = run;
-    const part = await start("music", ambient);
-    if (!part) return;
-    if (mine !== run) return part.source.stop();
-    tracks.add(part.source);
-    part.source.onended = () => tracks.delete(part.source);
-    const t = ctx.currentTime, end = t + part.buffer.duration, g = part.gain.gain;
-    g.setValueAtTime(0, t);
-    g.linearRampToValueAtTime(volume.music, t + OVERLAP);
-    g.setValueAtTime(volume.music, end - OVERLAP);
-    g.linearRampToValueAtTime(0, end);
-    timer = setTimeout(loop, (part.buffer.duration - OVERLAP) * 1000);
-  }
-  // أغنية اللعبة: تبدأ لما توقف على اللعبة، وترجع الموسيقى الهادية لما تتركها
+  // القائمة نفسها بدون موسيقى مثل الجهاز. أغنية اللعبة تبدأ لما توقف عليها وتخفت لما تتركها
   let theme = "", current = "", themeGain, themeTimer = 0;
   function syncTheme() {
     if (!ctx) return;
@@ -77,8 +59,6 @@ window.SOUND = (() => {
       themeGain.source.stop(ctx.currentTime + 1.2);
       themeGain = null;
     }
-    ambient.gain.cancelScheduledValues(ctx.currentTime);
-    ambient.gain.setTargetAtTime(1, ctx.currentTime, 0.6); // تكمل الهادية لين تجهز الأغنية
     if (!url) return;
     themeTimer = setTimeout(async () => {
       const buffer = await decode(url);
@@ -98,7 +78,6 @@ window.SOUND = (() => {
       themeGain.gain.setTargetAtTime(level, ctx.currentTime, 0.35);
       source.connect(themeGain).connect(music);
       source.start();
-      ambient.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
     }, 450);
   }
   function syncMusic() {
@@ -107,14 +86,6 @@ window.SOUND = (() => {
     const on = state.sound && state.music && !document.hidden;
     music.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? 1.2 : 0.2);
     syncTheme();
-    if (on && !timer) { timer = -1; loop(); }
-    if (!on && timer) {
-      clearTimeout(timer);
-      timer = 0;
-      run++;
-      for (const track of tracks) track.stop(ctx.currentTime + 1);
-      tracks.clear();
-    }
   }
   document.addEventListener("visibilitychange", () => {
     if (!ctx) return;
