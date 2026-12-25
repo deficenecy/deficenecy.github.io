@@ -47,6 +47,15 @@
     li.append(link);
     friends.append(li);
   }
+  // الأصدقاء فوق، وبعدهم الرسالة وحساباتي
+  const people = (site.friends || []).map(({ name, nameEn, github }) => {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.innerHTML = `<a class="open" href="https://github.com/${github}" target="_blank" rel="noopener"><span class="tile"><img src="https://github.com/${github}.png?size=200" width="200" height="200" alt=""></span><span class="text"><h3></h3><p dir="auto">github.com/${github}</p></span></a>`;
+    $("h3", li).textContent = say(name, nameEn || name);
+    return li;
+  });
+  friends.prepend(...people);
   if (site.email) addLink("mail", say("البريد", "Email"), site.email, "mailto:" + site.email);
   for (const key in names) {
     const url = site.accounts?.[key];
@@ -491,6 +500,32 @@
   }
   $("#boot").onclick = boot;
 
+  /* ---------- اختيار اللغة قبل التشغيل ---------- */
+  const tongues = $$("#tongue button");
+  const asking = () => root.classList.contains("asking");
+  function askLanguage() {
+    root.classList.add("asking");
+    $("#boot").inert = $("#top").inert = true;
+    point(tongues.find((b) => b.dataset.lang === root.lang));
+  }
+  function point(button) {
+    for (const b of tongues) b.classList.toggle("here", b === button);
+    button.focus();
+  }
+  for (const b of tongues) b.onfocus = b.onpointerenter = () => { if (!b.matches(".here")) point(b); };
+  for (const b of tongues) b.onclick = () => {
+    if (b.dataset.lang !== root.lang) {
+      const to = new URL(ar ? "en/" : "../", location.href);
+      to.search = location.search;
+      to.searchParams.set("picked", 1);
+      to.hash = location.hash;
+      return location.replace(to);
+    }
+    root.classList.remove("asking");
+    $("#boot").inert = $("#top").inert = false;
+    $("#boot").focus();
+  };
+
   function hints() {
     const game = view === "menu" && !!selected().dataset.theme;
     root.classList.toggle("guide", view === "menu" && (game || !!cats[now].outer));
@@ -512,6 +547,12 @@
   const secret = ["up", "up", "down", "down", "left", "right", "left", "right"];
   let typed = [];
   function press(key) {
+    if (asking()) {
+      const here = $("#tongue .here");
+      if (key === "enter") here.click();
+      else if (key !== "back" && key !== "options") point(tongues.find((b) => b !== here));
+      return;
+    }
     if (view === "off" || view === "boot") return boot();
     if (["up", "down", "left", "right"].includes(key)) {
       typed = [...typed, key].slice(-8);
@@ -545,7 +586,7 @@
     if (field && event.key !== "Escape") return;
     if (event.code === "KeyM") return toggleSound();
     const key = event.code === "KeyT" ? "options" : keys[event.key];
-    if (!key) { if (view === "off" && event.key.length === 1) boot(); return; }
+    if (!key) { if (view === "off" && !asking() && event.key.length === 1) boot(); return; }
     // الأزرار والروابط العادية تشتغل بطريقتها
     if (key === "enter" && event.target.closest("#top button, #top a, #hints button, .page a, .page button")) return;
     event.preventDefault();
@@ -699,5 +740,11 @@
     start();
     addEventListener("pointerdown", () => { SOUND.init(); applySound(); }, { once: true });
     addEventListener("keydown", () => { SOUND.init(); applySound(); }, { once: true });
-  } else $("#boot").focus();
+  } else if (new URLSearchParams(location.search).has("picked")) {
+    // جاي من اختيار اللغة، فما نسأله مرة ثانية
+    const url = new URL(location.href);
+    url.searchParams.delete("picked");
+    history.replaceState(history.state, "", url);
+    $("#boot").focus();
+  } else askLanguage();
 })();

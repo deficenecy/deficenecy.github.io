@@ -15,6 +15,11 @@ window.SITE = {
   // مثال: "https://formspree.io/f/xxxxxxx"
   formEndpoint: "",
 
+  // أصدقاؤك، يظهرون أول قسم الأصدقاء بصورهم من GitHub. تبي تضيف واحد؟ انسخ السطر وغيّر الاسم واليوزر
+  friends: [
+    { name: "تركي", nameEn: "Turki", github: "0DE" },
+  ],
+
   // روابط حساباتك كاملة، مثال: "https://x.com/username"
   accounts: {
     x: "https://x.com/a6l8",
