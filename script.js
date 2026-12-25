@@ -18,7 +18,7 @@
   const icon = (id) => `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-${id}" filter="url(#gel)"/></svg>`;
 
   let now = 0;
-  let view = "off"; // off, boot, menu, page, panel
+  let view = "off"; // off, boot, menu, page, panel, ask, store
 
   /* ---------- بيانات config.js ---------- */
   if (site.photo) $$("[data-avatar]").forEach((img) => { img.src = document.body.dataset.base + "images/" + site.photo; });
@@ -32,6 +32,7 @@
     const handle = url && !/^(https?|mailto):/.test(url); // حساب ديسكورد ما له رابط، فالضغط ينسخ الاسم
     const li = document.createElement("li");
     li.className = "item";
+    li.dataset.in = "social";
     const link = document.createElement("a");
     link.className = "open";
     if (url && !handle) link.href = url; else link.setAttribute("role", handle ? "button" : "link");
@@ -47,15 +48,56 @@
     li.append(link);
     friends.append(li);
   }
-  // الأصدقاء فوق، وبعدهم الرسالة وحساباتي
-  const people = (site.friends || []).map(({ name, nameEn, github }) => {
+  /* ---------- الرسائل وبطاقات الأصدقاء ---------- */
+  const photo = (github) => `https://github.com/${github}.png?size=200`;
+  const mine = $("[data-avatar]").src;
+  const bare = (id) => `<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  const myName = $("#about h3").textContent;
+  const pals = (site.friends || []).map((f) => ({ ...f, title: say(f.name, f.nameEn || f.name) }));
+  const read = new Set(memory.get("read") || []);
+  const threads = (site.messages || []).map((talk, i) => {
+    const pal = pals.find((f) => f.github === talk.from);
+    const id = "mail-" + (pal ? pal.github : i);
+    const face = pal ? `<img src="${photo(pal.github)}" width="200" height="200" alt="">` : icon("face");
     const li = document.createElement("li");
     li.className = "item";
-    li.innerHTML = `<a class="open" href="https://github.com/${github}" target="_blank" rel="noopener"><span class="tile"><img src="https://github.com/${github}.png?size=200" width="200" height="200" alt=""></span><span class="text"><h3></h3><p dir="auto">github.com/${github}</p></span></a>`;
-    $("h3", li).textContent = say(name, nameEn || name);
-    return li;
+    li.id = id;
+    li.dataset.in = "mbox";
+    li.innerHTML = `<a class="open" href="#${id}"><span class="tile">${face}</span><span class="text"><h3 dir="auto"></h3><p></p></span></a><div class="page" id="page-${id}"><ul class="thread"></ul></div>`;
+    const thread = { id, li, face, name: pal ? pal.title : talk.name, fresh: talk.fresh, unread: false };
+    $("h3", li).textContent = thread.name;
+    const list = $(".thread", li);
+    thread.add = (who, text) => {
+      const line = document.createElement("li");
+      line.className = who;
+      line.innerHTML = `${who === "me" ? `<img src="${mine}" alt="">` : face}<div><b dir="auto"></b><p></p></div>`;
+      $("b", line).textContent = who === "me" ? myName : thread.name;
+      $("p", line).textContent = text;
+      list.append(line);
+      $("p", li).textContent = text;
+    };
+    for (const [who, a, e] of talk.lines) thread.add(who, say(a, e));
+    friends.append(li);
+    return thread;
   });
-  friends.prepend(...people);
+  // البطاقات الرمادية: بطاقتي أول، وبعدها أصدقائي
+  function card(tag, picture, title, bubble, small) {
+    const li = document.createElement("li");
+    li.className = "item pal";
+    li.innerHTML = `<${tag} class="open"><span class="pal-card"><img src="${picture}" width="200" height="200" alt=""><i class="dot"></i><span class="text"><h3></h3><p dir="auto"></p></span>${bare("mail")}</span><span class="bubble" dir="auto"></span></${tag}>`;
+    $("h3", li).textContent = title;
+    $("p", li).textContent = small;
+    $(".bubble", li).textContent = bubble;
+    friends.append(li);
+    return li;
+  }
+  const own = card("button", mine, myName, say("هذا أنا", "This is me"), say("متصل الآن", "Online"));
+  own.id = "pal-me";
+  own.dataset.act = "me";
+  for (const pal of pals) {
+    pal.li = card("a", photo(pal.github), pal.title, pal.comment || "github.com/" + pal.github, pal.playing || say("متصل الآن", "Online"));
+    Object.assign($(".open", pal.li), { href: "https://github.com/" + pal.github, target: "_blank", rel: "noopener" });
+  }
   if (site.email) addLink("mail", say("البريد", "Email"), site.email, "mailto:" + site.email);
   for (const key in names) {
     const url = site.accounts?.[key];
@@ -90,10 +132,10 @@
   /* ---------- القائمة ---------- */
   const cats = $$("#xmb section").map((section) => {
     const all = $$(".item", section);
-    return { section, head: $("h2", section), all, items: all.filter((li) => !li.dataset.in), at: 0, outer: null };
+    return { section, head: $("h2", section), all, items: all.filter((li) => !li.dataset.in), at: Number(section.dataset.start) || 0, outer: null };
   });
   const pages = $("#pages");
-  let openPage = null;
+  let openPage = null, scroller = null;
   const seen = new Set([0]);
 
   for (const page of $$(".page")) {
@@ -125,7 +167,7 @@
     for (const img of $$("img", art)) img.classList.toggle("on", img.dataset.for === id);
     SOUND.theme(id ? selected().dataset.theme : "");
     // أغاني القسم تتحمل من أول ما توصله
-    if (id && selected().dataset.theme) SOUND.ahead(cats[now].items.map((li) => li.dataset.theme));
+    if (id && selected().dataset.theme) SOUND.ahead(cats[now].items.map((li) => li.dataset.theme).filter(Boolean));
   };
   for (const li of $$("[data-art]")) {
     const img = new Image();
@@ -240,6 +282,8 @@
       return focus();
     }
     if (li.dataset.panel) return openPanel(li.dataset.panel);
+    if (li.dataset.act) { SOUND.play("enter"); return actions[li.dataset.act](li); }
+    if (li.id === "about" && guest) signIn("");
     const page = li.id && pageOf(li);
     if (page) {
       if (swap && !framed) history.replaceState({ page: li.id }, "", "#" + li.id); else remember({ page: li.id }, "#" + li.id);
@@ -256,7 +300,16 @@
     view = "page";
     root.classList.add("reading", "skilled");
     openPage.classList.add("on");
-    openPage.scrollTop = 0;
+    const thread = threads.find((t) => t.id === id);
+    scroller = $(".thread", openPage) || openPage;
+    scroller.scrollTop = thread ? scroller.scrollHeight : 0; // المحادثة تفتح على آخر رسالة
+    if (thread?.fresh && (thread.unread || read.has(id))) win("mail");
+    if (thread?.unread) {
+      thread.unread = false;
+      read.add(id);
+      memory.set("read", [...read]);
+      status();
+    }
     $("#xmb").inert = true;
     openPage.focus({ preventScroll: true });
     hints();
@@ -288,8 +341,7 @@
     }
   }
   const locate = (id) => cats.findIndex((c) => c.all.some((li) => li.id === id));
-  function openFromHash() {
-    const id = location.hash.slice(1);
+  function openFromHash(id = location.hash.slice(1)) {
     const c = id ? locate(id) : -1;
     if (c < 0 || !$("#page-" + id)) return hidePage();
     if (openPage?.id === "page-" + id) return;
@@ -307,6 +359,8 @@
   }
   addEventListener("popstate", (event) => {
     if (view === "off" || view === "boot") return;
+    if (view === "ask") return hideAsk();
+    if (view === "store") return;
     if (view === "panel") hidePanel();
     const { panel: name, folder } = event.state || {};
     if (folder) {
@@ -322,7 +376,7 @@
   });
 
   /* ---------- الإعدادات ---------- */
-  const settings = { color: WAVE.ORIGINAL, sound: true, music: true, ...memory.get("settings") };
+  const settings = { color: WAVE.ORIGINAL, sound: true, music: true, clips: true, date: "dm", time: "24", ...memory.get("settings") };
   const save = () => memory.set("settings", settings);
   const applySound = () => {
     SOUND.set("sound", settings.sound);
@@ -340,6 +394,17 @@
   const panels = {
     sound: onOff("sound"),
     music: onOff("music"),
+    clips: onOff("clips"),
+    date: {
+      value: () => settings.date,
+      list: [["dm", say("يوم/شهر", "DD/MM")], ["md", say("شهر/يوم", "MM/DD")]],
+      pick(v) { settings.date = v; tick(); },
+    },
+    time: {
+      value: () => settings.time,
+      list: [["24", say("24 ساعة", "24-Hour Clock")], ["12", say("12 ساعة", "12-Hour Clock")]],
+      pick(v) { settings.time = v; tick(); },
+    },
     color: {
       value: () => settings.color,
       list: [WAVE.ORIGINAL, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13].map((i) => [i, ar ? WAVE.colors[i].ar : WAVE.colors[i].en, WAVE.colors[i].chip]),
@@ -366,7 +431,11 @@
       open($(".page-song", pageOf(selected())).href, "_blank", "noopener");
     },
   };
-  const options = () => { if (view === "menu" && selected().dataset.theme) openPanel("options"); };
+  const options = () => {
+    if (view !== "menu") return;
+    if (selected().dataset.theme) openPanel("options");
+    if (selected().dataset.act === "login") removeUser(selected());
+  };
   const panel = $("#panel");
   function openPanel(name, fresh = true) {
     if (fresh) remember({ panel: name });
@@ -428,36 +497,44 @@
     about: ["#c98a5b", say("تشرّفنا", "Nice to meet you"), say("افتح صفحة عني", "Open the About page"), "person"],
     maker: ["#c98a5b", say("شفت الورشة", "Workshop visitor"), say("افتح واحد من مشاريعي", "Open one of my projects"), "tools"],
     gamer: ["#c98a5b", say("من الجيل نفسه", "Same generation"), say("افتح لعبة من ألعابي", "Open one of my games"), "pad"],
+    mail: ["#c98a5b", say("وصلت الرسالة", "Message received"), say("افتح الرسالة اللي توصلك من تركي", "Open the message Turki sends you"), "mail"],
+    guest: ["#c98a5b", say("صار لك مكان", "Make yourself at home"), say("سوّ لك مستخدم جديد في الجهاز", "Create your own user on this system"), "face"],
+    store: ["#c98a5b", say("جولة في المتجر", "Window shopping"), say("ادخل PlayStation®Store", "Enter PlayStation®Store"), "cube"],
     tour: ["#cfd6de", say("لفّيت الجهاز كله", "Full tour"), say("مر على كل أقسام القائمة", "Visit every section of the menu"), "globe"],
-    code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("كأس مخفي: أشهر شفرة أزرار في تاريخ الألعاب", "Hidden: the most famous button code in gaming"), "gear"],
+    code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("أشهر شفرة في تاريخ الألعاب، بالأسهم أو بالسحب: فوق فوق، تحت تحت…", "The most famous code in gaming, with arrows or swipes: up up, down down…"), "gear"],
     platinum: ["#a9dcf5", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies"), "cup"],
   };
   const won = new Set((memory.get("cups") || []).filter((id) => cups[id]));
   const queue = [];
   let toasting = false;
+  const notify = (note) => { queue.push(note); nextToast(); };
   function win(id) {
     if (won.has(id)) return;
     won.add(id);
     memory.set("cups", [...won]);
     count("trophies", true);
-    queue.push(id);
-    nextToast();
+    const [color, title, , picture] = cups[id];
+    notify({ color, sound: "cup", html: `${icon(picture)}<span>${say("حصلت على كأس", "You have earned a trophy.")}<b>${icon("cup")}${title}</b></span>` });
     if (won.size === Object.keys(cups).length - 1 && !won.has("platinum")) win("platinum");
   }
   function nextToast() {
     if (toasting || !queue.length) return;
     toasting = true;
-    const [color, title, , picture] = cups[queue.shift()];
+    const { color = "#fff", kind = "", sound, html, title, tap } = queue.shift();
     const toast = $("#toast");
     setTimeout(() => {
       toast.style.setProperty("--cup", color);
-      toast.innerHTML = `${icon(picture)}<span>${say("حصلت على كأس", "You have earned a trophy.")}<b>${icon("cup")}${title}</b></span>`;
+      toast.className = kind;
+      toast.innerHTML = html;
+      if (title) $("b", toast).textContent = title;
+      toast.onclick = tap || null;
       toast.classList.add("on");
       root.classList.add("earning");
-      SOUND.play("cup");
-      setTimeout(() => toast.classList.remove("on"), 5100);
-      setTimeout(() => { toasting = false; root.classList.remove("earning"); nextToast(); }, 5700);
-    }, 900);
+      if (sound) SOUND.play(sound);
+      const life = kind === "note" ? 2600 : kind === "mail" ? 7000 : 5100;
+      setTimeout(() => toast.classList.remove("on"), life);
+      setTimeout(() => { toasting = false; root.classList.remove("earning"); nextToast(); }, life + 600);
+    }, kind ? 0 : 900);
   }
   function drawCups() {
     $("#cup-list").innerHTML = Object.entries(cups).map(([id, [color, title, how]]) =>
@@ -497,8 +574,330 @@
     layout();
     hints();
     if (location.hash) openFromHash(); else focus();
+    connect();
   }
   $("#boot").onclick = boot;
+
+  /* ---------- الاتصال، الرسائل، وشريط الأخبار ---------- */
+  function status() {
+    const waiting = threads.filter((t) => t.unread);
+    $("#online").textContent = pals.length;
+    $("#unread").textContent = waiting.length || "";
+    root.classList.toggle("has-mail", !!waiting.length);
+    for (const pal of pals) pal.li.classList.toggle("unread", waiting.some((t) => t.id === "mail-" + pal.github));
+    for (const t of threads) t.li.classList.toggle("unread", t.unread);
+  }
+  function deliver(thread) {
+    thread.add("them", say(...thread.fresh));
+    thread.unread = !read.has(thread.id);
+    if (openPage?.id === "page-" + thread.id && thread.unread) {
+      win("mail");
+      thread.unread = false;
+      read.add(thread.id);
+      memory.set("read", [...read]);
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+    status();
+  }
+  function openThread(id) {
+    $("#toast").classList.remove("on");
+    if (view === "store") return;
+    if (view === "ask") hideAsk();
+    if (view === "panel") hidePanel();
+    remember({ page: id }, "#" + id);
+    SOUND.play("enter");
+    openFromHash(id);
+  }
+  const signedIn = () => notify({ kind: "note", html: `${bare("friends")}<span>${say("تم تسجيل الدخول", "Signed in.")}</span>` });
+  let mailed = false;
+  try { mailed = !!sessionStorage.getItem("mailed"); } catch {}
+  function connect() {
+    const waiting = threads.filter((t) => t.fresh);
+    if (mailed) { waiting.forEach(deliver); return online(); }
+    waiting.filter((t) => read.has(t.id)).forEach(deliver);
+    setTimeout(() => { signedIn(); online(); }, 1500);
+    setTimeout(() => {
+      for (const thread of waiting.filter((t) => !read.has(t.id))) {
+        deliver(thread);
+        if (!thread.unread) continue;
+        notify({ kind: "mail", sound: "mail", title: thread.name, tap: () => openThread(thread.id), html: `${thread.face}<span>${say("وصلتك رسالة جديدة", "You have a new message.")}<b dir="auto"></b></span>` });
+      }
+      try { sessionStorage.setItem("mailed", 1); } catch {}
+    }, 9000);
+  }
+  let wired = false;
+  function online() {
+    if (wired) return;
+    wired = true;
+    root.classList.add("wired");
+    status();
+    news();
+  }
+  const tips = [
+    say("وقّف على أي لعبة شوي ويشتغل فيديوها", "Stay on a game for a moment to watch it play"),
+    say("سوّ لك يوزر من قسم المستخدمين", "Create your own user under Users"),
+    say("اجمع كل الكؤوس ويطلع لك البلاتينيوم", "Earn every trophy to unlock the Platinum"),
+    say("غيّر لون الخلفية من إعدادات السمة", "Change the background color in Theme Settings"),
+  ];
+  async function news() {
+    const line = $("#news span"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rest = (ms) => new Promise((done) => setTimeout(done, ms));
+    for (let i = 0; ; i++) {
+      const waiting = threads.find((t) => t.unread);
+      line.textContent = waiting && i % 2 === 0 ? say("رسالة جديدة من ", "New message from ") + waiting.name : tips[i % tips.length];
+      if (calm) { await rest(9000); continue; }
+      const width = line.offsetWidth;
+      if (!width) { await rest(2000); continue; }
+      const move = line.animate([{ transform: "none" }, { transform: `translateX(${-side * width}px)` }], { delay: 400, duration: width / (innerWidth <= 700 ? 40 : innerWidth * 0.055) * 1000, fill: "both" });
+      await move.finished.catch(() => {});
+      line.textContent = "";
+      move.cancel();
+      await rest(1500);
+    }
+  }
+
+  /* ---------- شاشات السؤال ---------- */
+  let question = null, after = null;
+  const nameBox = $("#ask-name");
+  function ask({ text, answers = [], input = false, at = 0 }) {
+    question = { answers, input };
+    if (view !== "ask") remember({ ask: true });
+    view = "ask";
+    $("#ask-text").textContent = text;
+    nameBox.hidden = !input;
+    nameBox.value = "";
+    const buttons = answers.map(([label], i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.onclick = () => { aim(i); choose(); };
+      button.onpointerenter = () => aim(i);
+      return button;
+    });
+    $("#ask .answers").replaceChildren(...buttons);
+    $("#ask-enter").hidden = !answers.length;
+    root.classList.add("questioned");
+    $("#xmb").inert = true;
+    hints();
+    aim(at);
+    if (input) nameBox.focus(); else if (!answers.length) $("#ask-back").focus();
+  }
+  function aim(i) {
+    question.at = i;
+    $$("#ask .answers button").forEach((b, j) => { b.classList.toggle("here", i === j); if (i === j && !question.input) b.focus(); });
+  }
+  function choose() {
+    const answer = question?.answers[question.at];
+    if (!answer) return;
+    if (question.input && !nameBox.value.trim()) return nameBox.focus();
+    SOUND.play("enter");
+    const value = nameBox.value.trim();
+    closeAsk(answer[1] && (() => answer[1](value)));
+  }
+  // الرجوع من المتصفح يقفل السؤال، والجواب يتنفذ بعد ما يقفل
+  function closeAsk(then) {
+    after = then || null;
+    if (history.state?.ask) history.back(); else hideAsk();
+  }
+  function hideAsk() {
+    question = null;
+    root.classList.remove("questioned");
+    $("#xmb").inert = false;
+    view = "menu";
+    hints();
+    focus();
+    const then = after;
+    after = null;
+    then?.();
+  }
+  $("#ask-enter").onclick = choose;
+  $("#ask-back").onclick = () => { SOUND.play("back"); closeAsk(); };
+  nameBox.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); choose(); } });
+
+  /* ---------- المستخدمون ---------- */
+  const YES = say("نعم", "Yes"), NO = say("لا", "No"), OK = say("موافق", "OK");
+  const users = (memory.get("users") || []).filter((n) => typeof n === "string").slice(0, 8);
+  let guest = memory.get("user") || "";
+  if (!users.includes(guest)) guest = "";
+  function drawUsers() {
+    const cat = cats[0], list = $("ul", cat.section);
+    $$('[data-act="login"]', list).forEach((li) => li.remove());
+    users.forEach((name, i) => {
+      const li = document.createElement("li");
+      li.className = "item";
+      li.id = "user-" + i;
+      li.dataset.act = "login";
+      li.innerHTML = `<button class="open" type="button"><span class="tile">${icon("face")}</span><span class="text"><h3 dir="auto"></h3></span></button>`;
+      $("h3", li).textContent = name;
+      list.append(li);
+    });
+    cat.items = cat.all = $$(".item", list);
+    cat.at = Math.min(cat.at, cat.items.length - 1);
+    for (const li of cat.items) li.classList.toggle("current", li.id === "about" ? !guest : li.dataset.act === "login" && $("h3", li).textContent === guest);
+    root.classList.toggle("as-guest", !!guest);
+  }
+  function signIn(name) {
+    guest = name;
+    memory.set("user", name);
+    drawUsers();
+    layout();
+    signedIn();
+  }
+  function removeUser(li) {
+    const name = $("h3", li).textContent;
+    ask({ text: say(`تبي تحذف المستخدم ${name}؟`, `Do you want to delete the user ${name}?`), at: 1, answers: [[YES, () => {
+      users.splice(users.indexOf(name), 1);
+      memory.set("users", users);
+      if (guest === name) { guest = ""; memory.set("user", ""); }
+      drawUsers();
+      layout();
+      focus();
+    }], [NO]] });
+  }
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  const actions = {
+    me() { remember({ page: "about" }, "#about"); showPage("about"); },
+    login(li) { const name = $("h3", li).textContent; if (name !== guest) signIn(name); focus(); },
+    power() {
+      ask({ text: say("تبي تطفي النظام؟", "Do you want to turn off the system?"), answers: [[YES, async () => {
+        view = "store";
+        root.classList.add("dark");
+        SOUND.theme("");
+        await pause(1100);
+        const url = new URL(location.href);
+        url.hash = "";
+        url.searchParams.set("picked", 1);
+        location.replace(url);
+      }], [NO]] });
+    },
+    newuser() {
+      if (users.length >= 8) return ask({ text: say("ما تقدر تضيف مستخدمين أكثر", "No more users can be created."), answers: [[OK]] });
+      ask({ text: say("اكتب اسم المستخدم", "Enter a user name."), input: true, answers: [[OK, (name) => {
+        if (!users.includes(name)) users.push(name);
+        memory.set("users", users);
+        win("guest");
+        drawUsers();
+        cats[0].at = cats[0].items.findIndex((li) => li.dataset.act === "login" && $("h3", li).textContent === name);
+        layout();
+        focus();
+      }]] });
+    },
+    async update() {
+      ask({ text: say("يبحث عن آخر إصدار…", "Checking for the latest version...") });
+      const mark = question;
+      await pause(1900);
+      if (question === mark) ask({ text: say("آخر إصدار من برنامج النظام مثبّت عندك.\nالإصدار 3.00", "The latest version of the system software is already installed.\nVersion 3.00"), answers: [[OK]] });
+    },
+    async nettest() {
+      ask({ text: say("يختبر الاتصال…", "Testing the connection...") });
+      const mark = question;
+      const lines = [];
+      const line = (name, value) => { lines.push(name + say("، ", ": ") + value); $("#ask-text").textContent = lines.join("\n"); };
+      const good = say("ناجح", "Succeeded"), bad = say("فشل", "Failed");
+      await pause(900);
+      if (question !== mark) return;
+      line(say("الشبكة", "Network"), navigator.onLine ? good : bad);
+      let speed = 0;
+      try {
+        const from = performance.now();
+        const r = await fetch(document.body.dataset.base + "sounds/boot.mp3?" + Date.now(), { cache: "no-store" });
+        if (r.ok) speed = (await r.arrayBuffer()).byteLength * 8 / (performance.now() - from) / 1000;
+      } catch {}
+      await pause(900);
+      if (question !== mark) return;
+      line(say("الاتصال بالإنترنت", "Internet Connection"), speed ? good : bad);
+      await pause(700);
+      if (question !== mark) return;
+      if (speed) line(say("سرعة التنزيل", "Connection Speed (Download)"), `${speed.toFixed(1)} Mbps`);
+      ask({ text: lines.join("\n"), answers: [[OK]] });
+    },
+    // شعار المتجر وبس، ثم ترجع القائمة
+    async store() {
+      view = "store";
+      hints();
+      root.classList.add("dark");
+      await pause(900);
+      root.classList.add("splashing");
+      await pause(1700);
+      root.classList.remove("splashing");
+      await pause(500);
+      root.classList.remove("dark");
+      view = "menu";
+      layout();
+      focus();
+      win("store");
+    },
+  };
+
+  /* ---------- لوحة المتجر ---------- */
+  const shop = $("#shop"), shelf = $$(".shelf button", shop);
+  let shopTimers = [];
+  function showShop() {
+    const on = view === "menu" && selected().id === "shop-item";
+    if (on === root.classList.contains("shopping")) return;
+    root.classList.toggle("shopping", on);
+    shopTimers.forEach(clearTimeout);
+    shopTimers = [];
+    if (!on) return;
+    shelf.forEach((b) => b.classList.remove("in"));
+    [0, 3, 1, 4, 2, 5].forEach((n, i) => {
+      const img = $("img", shelf[n]);
+      if (img && !img.src) img.src = img.dataset.src;
+      shopTimers.push(setTimeout(async () => {
+        await img?.decode().catch(() => {});
+        if (root.classList.contains("shopping")) shelf[n].classList.add("in");
+      }, 2500 + i * 450));
+    });
+  }
+  for (const b of shelf) b.onclick = () => {
+    if (dragged || view !== "menu") return;
+    if (b.dataset.go === "store") return enter();
+    goItem(cats[now].items.findIndex((li) => li.id === b.dataset.go));
+  };
+
+  /* ---------- فيديو اللعبة داخل صورتها ---------- */
+  let clipOn = "", clipTimer = 0, clipLoop = 0, clipBox = null;
+  function showClip() {
+    const li = selected();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const id = view === "menu" && settings.clips && !calm && li.dataset.clip ? li.id : "";
+    if (id === clipOn) return;
+    clipOn = id;
+    clearTimeout(clipTimer);
+    clearInterval(clipLoop);
+    const video = clipBox && $("video", clipBox);
+    if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
+    clipBox?.remove();
+    clipBox = null;
+    if (id) clipTimer = setTimeout(() => startClip(li), 2500);
+  }
+  function startClip(li) {
+    const url = li.dataset.clip;
+    const box = clipBox = document.createElement("span");
+    box.className = "clip";
+    $(".tile", li).append(box);
+    if (url.endsWith("-")) { // ماينكرافت ما له فيديو رسمي للنسخة، فتمشي صوره
+      const shots = [1, 2, 3, 4, 5].map((n) => Object.assign(new Image(), { src: url + n + ".webp", alt: "" }));
+      box.append(...shots);
+      let i = 0;
+      const next = () => { shots.forEach((s, j) => s.classList.toggle("on", j === i % 5)); i++; };
+      shots[0].decode().catch(() => {}).then(() => { box.classList.add("on"); next(); });
+      clipLoop = setInterval(next, 2600);
+      return;
+    }
+    const [from, to] = (url.split("#t=")[1] || "").split(",").map(Number);
+    const video = document.createElement("video");
+    video.muted = video.playsInline = video.autoplay = true;
+    video.loop = !to;
+    video.setAttribute("muted", "");
+    video.setAttribute("playsinline", "");
+    video.disableRemotePlayback = true;
+    if (to) video.ontimeupdate = () => { if (video.currentTime >= to) video.currentTime = from; };
+    video.onplaying = () => box.classList.add("on");
+    video.src = url;
+    box.append(video);
+    video.play().catch(() => {});
+  }
 
   /* ---------- اختيار اللغة قبل التشغيل ---------- */
   const tongues = $$("#tongue button");
@@ -527,11 +926,14 @@
   };
 
   function hints() {
-    const game = view === "menu" && !!selected().dataset.theme;
-    root.classList.toggle("guide", view === "menu" && (game || !!cats[now].outer));
-    $("#hint-enter").hidden = view === "page" || (view === "menu" && !!$("[data-stat]", selected()));
-    $("#hint-options").hidden = !game;
-    $("#hint-back").hidden = view === "menu" && !cats[now].outer;
+    // مثل الجهاز: القائمة نفسها ما فيها تلميحات، تطلع في الشاشات اللي داخلها
+    const more = view === "menu" && (!!selected().dataset.theme || selected().dataset.act === "login");
+    root.classList.toggle("guide", more);
+    $("#hint-enter").hidden = view !== "panel";
+    $("#hint-options").hidden = !more;
+    $("#hint-back").hidden = view !== "panel" && view !== "page";
+    showShop();
+    showClip();
   }
   $("#hint-enter").onclick = () => {
     if (view === "panel") (document.activeElement.closest("#panel button") || $("button", panel)).click();
@@ -546,6 +948,10 @@
   /* ---------- الكيبورد ويد التحكم ---------- */
   const secret = ["up", "up", "down", "down", "left", "right", "left", "right"];
   let typed = [];
+  function spell(key) {
+    typed = [...typed, key].slice(-8);
+    if (typed.join() === secret.join()) win("code");
+  }
   function press(key) {
     if (asking()) {
       const here = $("#tongue .here");
@@ -554,13 +960,20 @@
       return;
     }
     if (view === "off" || view === "boot") return boot();
+    if (view === "store") return;
+    if (view === "ask") {
+      if (key === "enter") return question.answers.length ? choose() : undefined;
+      if (key === "back") return $("#ask-back").click();
+      const next = question.at + (key === "right" ? side : key === "left" ? -side : key === "down" ? 1 : key === "up" ? -1 : 0);
+      if (next !== question.at && question.answers[next]) { aim(next); SOUND.play("move"); }
+      return;
+    }
     if (["up", "down", "left", "right"].includes(key)) {
-      typed = [...typed, key].slice(-8);
-      if (typed.join() === secret.join()) win("code");
+      spell(key);
     }
     if (view === "page") {
       if (key === "back") back();
-      if (key === "up" || key === "down") openPage.scrollBy({ top: key === "down" ? 120 : -120, behavior: "smooth" });
+      if (key === "up" || key === "down") scroller.scrollBy({ top: key === "down" ? 120 : -120, behavior: "smooth" });
       return;
     }
     if (view === "panel") {
@@ -617,7 +1030,7 @@
   /* ---------- السكرول واللمس والماوس ---------- */
   const xmb = $("#xmb");
   let wheel = 0, wheelTime = 0, wheelMove = 0;
-  xmb.addEventListener("wheel", (event) => {
+  for (const area of [xmb, shop]) area.addEventListener("wheel", (event) => {
     event.preventDefault();
     if (view !== "menu") return;
     const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
@@ -633,7 +1046,7 @@
   }, { passive: false });
 
   let drag = null, dragged = false;
-  xmb.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, axis: "" }; dragged = false; });
+  for (const area of [xmb, shop]) area.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, axis: "" }; dragged = false; });
   addEventListener("pointermove", (e) => {
     if (!drag || view !== "menu") return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -642,8 +1055,8 @@
       drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
       dragged = true;
     }
-    if (drag.axis === "x" && Math.abs(dx) > 62) { goCategory(now - Math.sign(dx) * side); drag.x = e.clientX; }
-    if (drag.axis === "y" && Math.abs(dy) > 46) { goItem(cats[now].at - Math.sign(dy)); drag.y = e.clientY; }
+    if (drag.axis === "x" && Math.abs(dx) > 62) { spell(dx > 0 ? "right" : "left"); goCategory(now - Math.sign(dx) * side); drag.x = e.clientX; }
+    if (drag.axis === "y" && Math.abs(dy) > 46) { spell(dy > 0 ? "down" : "up"); goItem(cats[now].at - Math.sign(dy)); drag.y = e.clientY; }
   });
   for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => (drag = null));
 
@@ -655,7 +1068,7 @@
     const li = event.target.closest(".item");
     if (!li) return;
     if (li.classList.contains("parent") || li.classList.contains("beside")) { event.preventDefault(); return back(); }
-    const external = !li.id && !li.dataset.panel;
+    const external = !li.id;
     if (!external) event.preventDefault();
     const index = cats[now].items.indexOf(li);
     if (index !== cats[now].at) { cats[now].at = index; layout(); }
@@ -664,17 +1077,20 @@
   });
 
   xmb.addEventListener("contextmenu", (event) => {
-    if (!selected().dataset.theme) return;
+    if (!selected().dataset.theme && selected().dataset.act !== "login") return;
     event.preventDefault();
     options();
   });
 
   /* ---------- نموذج الرسالة ---------- */
-  const form = $("#form"), status = $("#status");
+  const form = $("#form"), result = $("#status");
   const ready = site.formEndpoint || site.email;
   if (!ready && !preview) {
     $("#message").remove();
-    cats[cats.length - 1].items = cats[cats.length - 1].all = $$(".item", friends);
+    const last = cats[cats.length - 1];
+    last.all = $$(".item", friends);
+    last.items = last.all.filter((li) => !li.dataset.in);
+    last.at--;
   }
   if (framed) {
     root.classList.add("framed");
@@ -692,24 +1108,24 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(form);
-    if (!ready) return void (status.textContent = say("النموذج يشتغل بعد ما تضيف بريدك في config.js", "The form works once you add your email in config.js"));
+    if (!ready) return void (result.textContent = say("النموذج يشتغل بعد ما تضيف بريدك في config.js", "The form works once you add your email in config.js"));
     if (!site.formEndpoint) {
       const subject = say("رسالة من ", "Message from ") + data.get("name");
       const text = data.get("message") + "\n\n" + data.get("name") + "\n" + data.get("email");
       location.href = `mailto:${site.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-      status.textContent = say("رسالتك جاهزة في برنامج البريد. اضغط إرسال هناك.", "Your message is ready in your email app. Press send there.");
+      result.textContent = say("رسالتك جاهزة في برنامج البريد. اضغط إرسال هناك.", "Your message is ready in your email app. Press send there.");
       return;
     }
     const button = $("button", form);
     button.disabled = true;
-    status.textContent = say("جارٍ الإرسال…", "Sending…");
+    result.textContent = say("جارٍ الإرسال…", "Sending…");
     try {
       const res = await fetch(site.formEndpoint, { method: "POST", body: data, headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(res.status);
       form.reset();
-      status.textContent = say("وصلت رسالتك، شكرًا لك.", "Your message was sent. Thank you.");
+      result.textContent = say("وصلت رسالتك، شكرًا لك.", "Your message was sent. Thank you.");
     } catch {
-      status.textContent = say("ما انرسلت الرسالة. تأكد من الاتصال وحاول مرة ثانية.", "The message was not sent. Check your connection and try again.");
+      result.textContent = say("ما انرسلت الرسالة. تأكد من الاتصال وحاول مرة ثانية.", "The message was not sent. Check your connection and try again.");
     }
     button.disabled = false;
   });
@@ -717,20 +1133,24 @@
   /* ---------- الساعة والبداية ---------- */
   const tick = () => {
     const d = new Date();
-    const time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
-    $("#clock").replaceChildren(...[`${d.getDate()}/${d.getMonth() + 1}`, time].map((text) => {
+    const hour = settings.time === "12" ? d.getHours() % 12 || 12 : d.getHours();
+    const time = `${hour}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const day = [d.getDate(), d.getMonth() + 1];
+    if (settings.date === "md") day.reverse();
+    $("#now").replaceChildren(...[day.join("/"), time].map((text) => {
       const part = document.createElement("bdi");
       part.textContent = text;
       return part;
     }));
     const turn = (d.getHours() % 12 + d.getMinutes() / 60) * 30;
-    $("#clock").insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.400"/><path d="M12 13.200V5.800" transform="rotate(${turn} 12 12)"/><path d="M12 13.200V2.500" transform="rotate(${d.getMinutes() * 6} 12 12)"/></svg>`);
+    $("#now").insertAdjacentHTML("beforeend", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.400"/><path d="M12 13.200V5.800" transform="rotate(${turn} 12 12)"/><path d="M12 13.200V2.500" transform="rotate(${d.getMinutes() * 6} 12 12)"/></svg>`);
   };
   tick();
   setInterval(tick, 10000);
   addEventListener("resize", layout);
   WAVE.set(settings.color);
   applySound();
+  drawUsers();
   layout();
   hints();
   $("#xmb").inert = true; // قبل التشغيل ما يوصلها زر Tab

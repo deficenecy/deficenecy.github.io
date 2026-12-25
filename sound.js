@@ -4,9 +4,9 @@
 */
 window.SOUND = (() => {
   const folder = document.body.dataset.base + "sounds/";
-  const files = { move: "select.wav", enter: "select.wav", back: "back.wav", cup: "trophy.wav", boot: "boot.mp3" };
+  const files = { move: "select.wav", enter: "select.wav", back: "back.wav", cup: "trophy.wav", boot: "boot.mp3", mail: "message.wav" };
   // ملفات الجهاز الأصلية هادية جدًا، فترتفع هنا بدون ما تتعدل
-  const volume = { move: 5, enter: 5, back: 6.5, cup: 0.9, boot: 1 };
+  const volume = { move: 5, enter: 5, back: 6.5, cup: 0.9, boot: 1, mail: 1 };
   const state = { sound: true, music: true };
   const raw = {}, ready = {}, playing = {}, skipped = new Set();
   let ctx, master, music, wanted = false;
@@ -45,7 +45,8 @@ window.SOUND = (() => {
     return { gain, buffer, source };
   }
 
-  // القائمة نفسها بدون موسيقى مثل الجهاز. أغنية اللعبة تبدأ لما توقف عليها وتخفت لما تتركها
+  // القائمة نفسها بدون موسيقى مثل الجهاز. أغنية اللعبة تبدأ لما توقف عليها شوي، وتخفت كلها قبل ما تبدأ الثانية
+  const WAIT = 1900;
   let theme = "", current = "", themeGain, themeTimer = 0;
   function syncTheme() {
     if (!ctx) return;
@@ -55,7 +56,7 @@ window.SOUND = (() => {
     clearTimeout(themeTimer);
     if (themeGain) {
       themeGain.gain.cancelScheduledValues(ctx.currentTime);
-      themeGain.gain.setTargetAtTime(0, ctx.currentTime, 0.18);
+      themeGain.gain.setTargetAtTime(0, ctx.currentTime, 0.22);
       themeGain.source.stop(ctx.currentTime + 1.2);
       themeGain = null;
     }
@@ -75,10 +76,10 @@ window.SOUND = (() => {
       themeGain = ctx.createGain();
       themeGain.source = source;
       themeGain.gain.value = 0;
-      themeGain.gain.setTargetAtTime(level, ctx.currentTime, 0.35);
+      themeGain.gain.setTargetAtTime(level, ctx.currentTime, 0.8);
       source.connect(themeGain).connect(music);
       source.start();
-    }, 450);
+    }, WAIT);
   }
   function syncMusic() {
     wanted = true; // القائمة طلعت، قبلها ما تشتغل الموسيقى فوق الانترو
