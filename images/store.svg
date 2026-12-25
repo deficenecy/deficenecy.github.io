@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 0 296 394" width="296" height="394">
+<defs>
+<linearGradient id="f" x1=".75" y1="0" x2=".3" y2="1"><stop stop-color="#a0c4e7"/><stop offset=".3" stop-color="#7fb0dd"/><stop offset=".65" stop-color="#6a98d0"/><stop offset="1" stop-color="#7a9dd4"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#7ca4cb"/><stop offset=".5" stop-color="#6798cc"/><stop offset="1" stop-color="#6d9ad2"/></linearGradient>
+<linearGradient id="h" x2="0" y2="1"><stop stop-color="#e58a62"/><stop offset="1" stop-color="#d4623f"/></linearGradient>
+<linearGradient id="c" x1=".2" y1="1" x2=".7" y2="0"><stop stop-color="#a9c8ec"/><stop offset="1" stop-color="#a9c8ec" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M91 92C93 45 104 7 131 7C158 7 170 48 173 92" fill="none" stroke="url(#h)" stroke-width="7"/>
+<path d="M240 88L270 94L284 347L225 390z" fill="url(#s)"/>
+<path d="M225 390L258 320L284 347z" fill="url(#c)"/>
+<path d="M13 90L241 88L225 390L0 350z" fill="url(#f)"/>
+<path d="M225 390L228 280L160 378z" fill="#7db2e6" opacity=".35"/>
+<path d="M117 92C121 45 133 7 160 7C186 7 197 46 199 92" fill="none" stroke="url(#h)" stroke-width="7"/>
+<g fill="none" stroke="#fff"><path d="M41 145L98 144L97 214L40 211z" stroke-width="12.500"/><path d="M165 154L126 216L200 223z" stroke-width="12.500"/><path d="M34 237L93 310M95 240L30 300" stroke-width="16.500"/><ellipse cx="158" cy="288" rx="39" ry="40" stroke-width="14"/></g>
+</svg>

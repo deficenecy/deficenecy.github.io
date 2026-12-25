@@ -10,6 +10,8 @@
     get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
     set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
   };
+  // المحفوظ ممكن يكون خربان، فما ناخذ إلا القوائم
+  const saved = (key) => { const v = memory.get(key); return Array.isArray(v) ? v : []; };
   // داخل تغريدة: بدون سجل تصفح، والروابط تفتح في صفحة جديدة
   const framed = window.self !== window.top;
   const remember = (state, url) => { if (!framed) history.pushState(state, "", url); };
@@ -18,11 +20,12 @@
   const icon = (id) => `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-${id}" filter="url(#gel)"/></svg>`;
 
   let now = 0;
-  let view = "off"; // off, boot, menu, page, panel, ask, store
+  let view = "off"; // off, boot, menu, page, panel, ask, sheet, store
 
   /* ---------- بيانات config.js ---------- */
   if (site.photo) $$("[data-avatar]").forEach((img) => { img.src = document.body.dataset.base + "images/" + site.photo; });
 
+  let after = null; // اللي يتنفذ بعد ما تنقفل الشاشة
   const names = {
     instagram: ["إنستغرام", "Instagram"], x: ["تويتر", "Twitter"], discord: ["ديسكورد", "Discord"], spotify: ["سبوتيفاي", "Spotify"], github: ["GitHub", "GitHub"],
   };
@@ -50,36 +53,40 @@
   }
   /* ---------- الرسائل وبطاقات الأصدقاء ---------- */
   const photo = (github) => `https://github.com/${github}.png?size=200`;
+  const ready = site.formEndpoint || site.email;
   const mine = $("[data-avatar]").src;
   const bare = (id) => `<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const myName = $("#about h3").textContent;
   const pals = (site.friends || []).map((f) => ({ ...f, title: say(f.name, f.nameEn || f.name) }));
-  const read = new Set(memory.get("read") || []);
-  const threads = (site.messages || []).map((talk, i) => {
-    const pal = pals.find((f) => f.github === talk.from);
-    const id = "mail-" + (pal ? pal.github : i);
-    const face = pal ? `<img src="${photo(pal.github)}" width="200" height="200" alt="">` : icon("face");
+  const read = new Set(saved("read"));
+  // كل رسالة عنصر لحالها داخل المستلمة أو المرسلة، مثل الجهاز
+  const person = (who) => { const pal = pals.find((f) => f.github === who); return { who, pal, name: pal ? pal.title : who === "me" ? myName : who, face: pal ? `<img src="${photo(pal.github)}" width="200" height="200" alt="">` : who === "me" ? `<img src="${mine}" alt="">` : icon("face") }; };
+  function letter(m, i) {
+    const inbox = !!m.from, other = person(m.from || m.to);
     const li = document.createElement("li");
     li.className = "item";
-    li.id = id;
-    li.dataset.in = "mbox";
-    li.innerHTML = `<a class="open" href="#${id}"><span class="tile">${face}</span><span class="text"><h3 dir="auto"></h3><p></p></span></a><div class="page" id="page-${id}"><ul class="thread"></ul></div>`;
-    const thread = { id, li, face, name: pal ? pal.title : talk.name, fresh: talk.fresh, unread: false };
-    $("h3", li).textContent = thread.name;
-    const list = $(".thread", li);
-    thread.add = (who, text) => {
-      const line = document.createElement("li");
-      line.className = who;
-      line.innerHTML = `${who === "me" ? `<img src="${mine}" alt="">` : face}<div><b dir="auto"></b><p></p></div>`;
-      $("b", line).textContent = who === "me" ? myName : thread.name;
-      $("p", line).textContent = text;
-      list.append(line);
-      $("p", li).textContent = text;
-    };
-    for (const [who, a, e] of talk.lines) thread.add(who, say(a, e));
+    li.id = "mail-" + (m.fresh ? other.who : i); // الاسم القديم يبقى، فاللي قرأها من قبل ما توصله مرة ثانية
+    li.dataset.in = inbox ? "received" : "sent";
+    li.dataset.act = "read";
+    li.innerHTML = `<button class="open" type="button"><span class="tile">${other.face}</span><span class="text"><h3 dir="auto"></h3><p dir="auto"></p></span></button>`;
+    const mail = { id: li.id, li, inbox, other, fresh: !!m.fresh, unread: false, subject: m.subject, text: m.text };
+    $("h3", li).textContent = mail.subject || say("بدون موضوع", "(No Subject)");
+    $("p", li).textContent = other.name;
+    return mail;
+  }
+  const mails = (site.messages || []).map((m, i) => letter({ ...m, subject: say(...m.subject), text: say(...m.text) }, i));
+  const outbox = saved("sent").filter((m) => m && typeof m.to === "string" && m.to).map((m) => ({ to: m.to, subject: String(m.subject || ""), text: String(m.text || "") }));
+  outbox.forEach((m, i) => mails.unshift(letter(m, "s" + i)));
+  for (const mail of mails) if (!mail.fresh) friends.append(mail.li);
+  for (const id of ["received", "sent"]) {
+    const li = document.createElement("li");
+    li.className = "item empty";
+    li.id = id + "-empty";
+    li.dataset.in = id;
+    li.dataset.act = "none";
+    li.innerHTML = `<button class="open" type="button"><span class="text"><h3>${say("ما فيه رسائل.", "There are no messages.")}</h3></span></button>`;
     friends.append(li);
-    return thread;
-  });
+  }
   // البطاقات الرمادية: بطاقتي أول، وبعدها أصدقائي
   function card(tag, picture, title, bubble, small) {
     const li = document.createElement("li");
@@ -97,6 +104,7 @@
   for (const pal of pals) {
     pal.li = card("a", photo(pal.github), pal.title, pal.comment || "github.com/" + pal.github, pal.playing || say("متصل الآن", "Online"));
     Object.assign($(".open", pal.li), { href: "https://github.com/" + pal.github, target: "_blank", rel: "noopener" });
+    pal.li.dataset.pal = pal.github;
   }
   if (site.email) addLink("mail", say("البريد", "Email"), site.email, "mailto:" + site.email);
   for (const key in names) {
@@ -162,9 +170,16 @@
   }, true);
 
   const art = $("#art");
+  let artOf = "", artTimer = 0;
   const showArt = () => {
     const id = view === "off" ? "" : selected().id;
-    for (const img of $$("img", art)) img.classList.toggle("on", img.dataset.for === id);
+    if (id !== artOf) {
+      artOf = id;
+      clearTimeout(artTimer);
+      const show = () => { for (const img of $$("img", art)) img.classList.toggle("on", img.dataset.for === artOf); };
+      for (const img of $$("img", art)) img.classList.remove("on");
+      if (id && selected().dataset.art) artTimer = setTimeout(show, 2500);
+    }
     SOUND.theme(id ? selected().dataset.theme : "");
     // أغاني القسم تتحمل من أول ما توصله
     if (id && selected().dataset.theme) SOUND.ahead(cats[now].items.map((li) => li.dataset.theme).filter(Boolean));
@@ -198,21 +213,24 @@
       cat.head.style.transform = `translate(${side * (inside && active ? outX : x)}px, ${y0}px)`;
       cat.head.style.opacity = hide ? 0 : 1;
       cat.head.style.visibility = hide ? "hidden" : "";
-      const level = cat.outer || cat;
+      const chain = []; // القوائم المفتوحة، من الأقرب للأبعد
+      for (let level = cat.outer; level; level = level.outer) chain.push(level);
       for (const li of cat.all) {
         if (cat.items.includes(li)) continue;
         // خارج القائمة المفتوحة: الإعدادات الثانية تصير أيقونات خافتة على الجنب
-        const gap = level.items.indexOf(li) - level.at;
-        const near = !!cat.outer && active && level.items.includes(li);
+        const depth = chain.findIndex((level) => level.items.includes(li));
+        const gap = depth < 0 ? 0 : chain[depth].items.indexOf(li) - chain[depth].at;
+        const near = active && depth >= 0 && (!depth || !gap);
         const y = gap < 0 ? y0 - above + (gap + 1) * stepY : y0 + under + gap * stepY + (gap > 0 ? extra : 0);
-        const visible = near && y > 24 && y < h - 24 && (!gap || !phone);
-        const lx = gap ? x0 - w * 0.053 : outX;
+        const visible = near && y > 24 && y < h - 24 && (!phone || (!gap && !depth));
+        const lx = gap ? x0 - w * 0.053 : outX - depth * w * 0.104;
         li.style.width = "0px";
         li.style.transform = `translate(${side * (cat.outer ? lx : x + w * 0.05)}px, ${y0 + under}px)`;
         if (near) li.style.transform = `translate(${side * lx}px, ${y}px)`;
         li.style.opacity = visible ? (gap ? 0.3 : 1) : 0;
         li.classList.toggle("show", visible);
         li.classList.toggle("parent", near && !gap);
+        li.classList.toggle("grand", near && depth > 0);
         li.classList.toggle("beside", near && !!gap);
         li.classList.remove("sel");
         $(".open", li).tabIndex = -1;
@@ -224,7 +242,7 @@
         const visible = active && y > (phone || short ? 66 : 24) && y < h - 24;
         li.style.width = w - (inside && active && phone ? 104 : x0) - (phone ? 16 : w * 0.06) + "px";
         li.style.transform = `translate(${side * lx}px, ${y}px)`;
-        li.classList.remove("parent", "beside");
+        li.classList.remove("parent", "beside", "grand");
         li.style.opacity = visible ? 1 : 0;
         li.classList.toggle("show", visible);
         li.classList.toggle("sel", active && !gap);
@@ -261,17 +279,32 @@
   }
 
   /* ---------- الفتح والرجوع ---------- */
+  const inside = (cat, id) => {
+    const list = cat.all.filter((li) => li.dataset.in === id);
+    return list.length > 1 ? list.filter((li) => !li.matches(".empty")) : list;
+  };
   function openFolder(id) {
     const cat = cats[now];
-    if (cat.outer) return;
-    cat.outer = { items: cat.items, at: cat.at };
-    cat.items = cat.all.filter((li) => li.dataset.in === id);
+    cat.outer = { id, items: cat.items, at: cat.at, outer: cat.outer };
+    cat.items = inside(cat, id);
     cat.at = 0;
     layout();
   }
+  function closeLevel(cat = cats[now]) { Object.assign(cat, { items: cat.outer.items, at: cat.outer.at, outer: cat.outer.outer }); }
   function closeFolder() {
-    for (const cat of cats) if (cat.outer) { cat.items = cat.outer.items; cat.at = cat.outer.at; cat.outer = null; }
+    for (const cat of cats) while (cat.outer) closeLevel(cat);
     layout();
+  }
+  // يفتح القائمة من أي مكان، حتى لو كانت داخل قائمة ثانية
+  function goFolder(id) {
+    closeFolder();
+    now = locate(id);
+    const path = [];
+    for (let next = id; next; next = document.getElementById(next).dataset.in) path.unshift(next);
+    for (const step of path) {
+      cats[now].at = cats[now].items.findIndex((li) => li.id === step);
+      openFolder(step);
+    }
   }
   function enter(swap = false) {
     const li = selected();
@@ -282,6 +315,7 @@
       return focus();
     }
     if (li.dataset.panel) return openPanel(li.dataset.panel);
+    if (li.dataset.act === "none") return;
     if (li.dataset.act) { SOUND.play("enter"); return actions[li.dataset.act](li); }
     if (li.id === "about" && guest) signIn("");
     const page = li.id && pageOf(li);
@@ -300,16 +334,8 @@
     view = "page";
     root.classList.add("reading", "skilled");
     openPage.classList.add("on");
-    const thread = threads.find((t) => t.id === id);
-    scroller = $(".thread", openPage) || openPage;
-    scroller.scrollTop = thread ? scroller.scrollHeight : 0; // المحادثة تفتح على آخر رسالة
-    if (thread?.fresh && (thread.unread || read.has(id))) win("mail");
-    if (thread?.unread) {
-      thread.unread = false;
-      read.add(id);
-      memory.set("read", [...read]);
-      status();
-    }
+    scroller = openPage;
+    scroller.scrollTop = 0;
     $("#xmb").inert = true;
     openPage.focus({ preventScroll: true });
     hints();
@@ -337,8 +363,16 @@
       closePanel();
     } else if (cats[now].outer) {
       SOUND.play("back");
-      if (history.state?.folder) history.back(); else { closeFolder(); focus(); }
+      if (history.state?.folder) history.back(); else { closeLevel(); layout(); focus(); }
     }
+  }
+  // الرجوع خطوة يبقي المكان اللي كنت واقف عليه
+  function goBackTo(id) {
+    let level = cats[now].outer;
+    while (level && level.id !== id) level = level.outer;
+    if (!level) return goFolder(id);
+    while (cats[now].outer.id !== id) closeLevel();
+    layout();
   }
   const locate = (id) => cats.findIndex((c) => c.all.some((li) => li.id === id));
   function openFromHash(id = location.hash.slice(1)) {
@@ -347,12 +381,8 @@
     if (openPage?.id === "page-" + id) return;
     hidePage();
     const folder = document.getElementById(id).dataset.in;
-    if (!folder || cats[c].items[0].dataset.in !== folder) closeFolder();
+    if (!folder) closeFolder(); else if (cats[c].outer?.id !== folder) goFolder(folder);
     now = c;
-    if (folder && !cats[c].outer) {
-      cats[c].at = cats[c].items.findIndex((li) => li.id === folder);
-      openFolder(folder);
-    }
     cats[c].at = cats[c].items.findIndex((li) => li.id === id);
     layout();
     showPage(id);
@@ -360,24 +390,33 @@
   addEventListener("popstate", (event) => {
     if (view === "off" || view === "boot") return;
     if (view === "ask") return hideAsk();
+    if (view === "sheet") return hideSheet();
     if (view === "store") return;
-    if (view === "panel") hidePanel();
-    const { panel: name, folder } = event.state || {};
+    if (view === "panel") { const busy = !!after; hidePanel(); if (busy || view !== "menu") return; }
+    const { panel: name, folder, sheet: closed, ask: asked } = event.state || {};
+    if (closed || asked) return; // زر التقدم ما يعيد شاشة انقفلت
     if (folder) {
       hidePage();
-      const c = locate(folder);
-      if (!cats[c].outer) { now = c; cats[c].at = cats[c].items.findIndex((li) => li.id === folder); openFolder(folder); }
+      if (cats[now].outer?.id !== folder) goBackTo(folder);
       return focus();
     }
     // زر التقدم في المتصفح يرجّع القائمة الجانبية لعنصرها
-    if (name) return selected().dataset.panel === name || (name === "options" && selected().dataset.theme) ? openPanel(name, false) : undefined;
+    if (name) return selected().dataset.panel === name || (name === "options" && selected().dataset.theme) || (name === "friend" && selected().dataset.pal) ? openPanel(name, false) : undefined;
     openFromHash();
     if (!location.hash && cats[now].outer) { closeFolder(); focus(); }
   });
 
   /* ---------- الإعدادات ---------- */
-  const settings = { color: WAVE.ORIGINAL, sound: true, music: true, clips: true, date: "dm", time: "24", ...memory.get("settings") };
-  const save = () => memory.set("settings", settings);
+  const users = saved("users").filter((n) => typeof n === "string").slice(0, 8);
+  let guest = memory.get("user") || "";
+  if (!users.includes(guest)) guest = "";
+  // كل مستخدم له إعداداته، مثل الجهاز
+  const drawer = (name) => (name ? "settings:" + name : "settings");
+  const settings = {};
+  const loadSettings = () => Object.assign(settings, { color: WAVE.ORIGINAL, sound: true, music: true, clips: true, date: "dm", time: "24" }, memory.get(drawer(guest)));
+  loadSettings();
+  const save = () => memory.set(drawer(guest), settings);
+  const applySettings = () => { loadSettings(); WAVE.set(settings.color); tick(); applySound(); };
   const applySound = () => {
     SOUND.set("sound", settings.sound);
     SOUND.set("music", settings.music);
@@ -431,16 +470,82 @@
       open($(".page-song", pageOf(selected())).href, "_blank", "noopener");
     },
   };
+  // زر المثلث على الصديق
+  const palOf = (li) => pals.find((f) => f.github === li.dataset.pal);
+  panels.friend = {
+    value: () => "list",
+    list: [["sort", say("ترتيب حسب", "Sort By")], ["list", say("قائمة الرسائل", "Message List")], ["create", say("إنشاء رسالة", "Create Message")], ["chat", say("بدء محادثة جديدة", "Start New Chat")], ["delete", say("حذف", "Delete")], ["profile", say("الملف الشخصي", "Profile")]],
+    pick(v) {
+      const li = selected(), pal = palOf(li);
+      if (v === "sort") { openPanel("sort", false); return "leaving"; }
+      if (v === "profile") { $(".open", li).click(); return; }
+      if (v === "chat") { hidePanel(); goTo("message"); enter(true); return "leaving"; }
+      after = { list: () => messageList(pal), create: () => compose({ to: pal.github }), delete: () => removePal(pal) }[v];
+      if (history.state?.panel) history.back(); else { hidePanel(); runAfter(); }
+      return "leaving";
+    },
+  };
+  let order = "status";
+  panels.sort = {
+    value: () => order,
+    list: [["status", say("الحالة", "Online Status")], ["name", say("الاسم", "Name")]],
+    pick(v) {
+      order = v;
+      const cat = cats[now], li = selected();
+      const list = v === "name" ? [...pals].sort((a, b) => a.title.localeCompare(b.title, root.lang)) : pals;
+      own.after(...list.map((f) => f.li).filter((x) => x.isConnected));
+      sync(cat, li);
+    },
+  };
+  // لمن ترسل: عبدالعزيز أو واحد من أصدقائه
+  panels.to = {
+    value: () => sheet.to,
+    list: [["me", myName], ...pals.map((f) => [f.github, f.title])],
+    pick(v) { sheet.to = v; drawSheet(); aimSheet("subject"); },
+  };
+  const goTo = (id) => { cats[now].at = cats[now].items.findIndex((li) => li.id === id); layout(); };
+  function sync(cat, li) {
+    cat.all = $$(".item", cat.section);
+    if (cat.outer) {
+      cat.items = inside(cat, cat.outer.id);
+      let level = cat.outer;
+      while (level.outer) level = level.outer;
+      level.items = cat.all.filter((x) => !x.dataset.in);
+    } else cat.items = cat.all.filter((x) => !x.dataset.in);
+    cat.at = Math.max(0, cat.items.indexOf(li));
+    layout();
+  }
+  function messageList(pal) {
+    remember({ folder: "received" }, location.pathname + location.search);
+    goFolder("received");
+    cats[now].at = Math.max(0, cats[now].items.findIndex((li) => mails.find((m) => m.li === li)?.other.who === pal.github));
+    layout();
+    focus();
+  }
+  function removePal(pal) {
+    ask({ text: say(`تبي تحذف ${pal.title} من الأصدقاء؟`, `Do you want to delete ${pal.title} from your friends?`), at: 1, answers: [[YES, () => {
+      const cat = cats[now], next = cat.items[cat.at - 1];
+      pal.li.remove(); // يرجع لما تنفتح الصفحة من جديد
+      sync(cat, next);
+      status();
+      focus();
+    }], [NO]] });
+  }
+  const runAfter = () => { const then = after; after = null; then?.(); };
   const options = () => {
     if (view !== "menu") return;
+    if (selected().dataset.pal) openPanel("friend");
     if (selected().dataset.theme) openPanel("options");
     if (selected().dataset.act === "login") removeUser(selected());
   };
   const panel = $("#panel");
+  let under = "menu"; // الشاشة اللي تحت القائمة الجانبية
   function openPanel(name, fresh = true) {
     if (fresh) remember({ panel: name });
     const { value, list, pick, peek } = panels[name];
-    panel.setAttribute("aria-label", name === "options" ? say("خيارات", "Options") : $(`[data-panel="${name}"] h3`).textContent);
+    if (view !== "panel") under = view;
+    panel.classList.toggle("still", name === "friend");
+    panel.setAttribute("aria-label", $(`[data-panel="${name}"] h3`)?.textContent || say("خيارات", "Options"));
     panel.replaceChildren(...list.map(([v, label, swatch]) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -456,7 +561,7 @@
     root.classList.add("choosing", "skilled");
     SOUND.play("enter");
     panel.classList.add("on");
-    $("#xmb").inert = true;
+    $("#xmb").inert = $("#sheet").inert = true;
     ($('[aria-checked="true"]', panel) || $("button", panel)).focus();
     hints();
   }
@@ -466,13 +571,16 @@
     WAVE.set(settings.color);
     panel.classList.remove("on");
     root.classList.remove("choosing");
-    $("#xmb").inert = false;
-    view = "menu";
+    $("#sheet").inert = false;
+    view = under;
+    $("#xmb").inert = view === "sheet";
     hints();
+    if (view === "sheet") return aimSheet(sheet.at);
     focus();
+    runAfter();
   }
   // الخيار المحدد يبقى بمستوى العنصر، والباقي يمشي فوقه وتحته
-  function align(button) { panel.scrollTo({ top: button.offsetTop - parseFloat(getComputedStyle(panel).paddingTop), behavior: "smooth" }); }
+  function align(button) { if (!panel.matches(".still")) panel.scrollTo({ top: button.offsetTop - parseFloat(getComputedStyle(panel).paddingTop), behavior: "smooth" }); }
   function movePanel(step) {
     const buttons = $$("button", panel);
     const next = buttons[buttons.indexOf(document.activeElement) + step];
@@ -494,17 +602,18 @@
 
   /* ---------- كؤوس الزائر ---------- */
   const cups = {
-    about: ["#c98a5b", say("تشرّفنا", "Nice to meet you"), say("افتح صفحة عني", "Open the About page"), "person"],
-    maker: ["#c98a5b", say("شفت الورشة", "Workshop visitor"), say("افتح واحد من مشاريعي", "Open one of my projects"), "tools"],
-    gamer: ["#c98a5b", say("من الجيل نفسه", "Same generation"), say("افتح لعبة من ألعابي", "Open one of my games"), "pad"],
-    mail: ["#c98a5b", say("وصلت الرسالة", "Message received"), say("افتح الرسالة اللي توصلك من تركي", "Open the message Turki sends you"), "mail"],
-    guest: ["#c98a5b", say("صار لك مكان", "Make yourself at home"), say("سوّ لك مستخدم جديد في الجهاز", "Create your own user on this system"), "face"],
-    store: ["#c98a5b", say("جولة في المتجر", "Window shopping"), say("ادخل PlayStation®Store", "Enter PlayStation®Store"), "cube"],
-    tour: ["#cfd6de", say("لفّيت الجهاز كله", "Full tour"), say("مر على كل أقسام القائمة", "Visit every section of the menu"), "globe"],
-    code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("أشهر شفرة في تاريخ الألعاب، بالأسهم أو بالسحب: فوق فوق، تحت تحت…", "The most famous code in gaming, with arrows or swipes: up up, down down…"), "gear"],
-    platinum: ["#a9dcf5", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies"), "cup"],
+    about: ["bronze", say("تشرّفنا", "Nice to meet you"), say("افتح صفحة عني", "Open the About page")],
+    maker: ["bronze", say("شفت الورشة", "Workshop visitor"), say("افتح واحد من مشاريعي", "Open one of my projects")],
+    gamer: ["bronze", say("من الجيل نفسه", "Same generation"), say("افتح لعبة من ألعابي", "Open one of my games")],
+    mail: ["bronze", say("وصلت الرسالة", "Message received"), say("افتح الرسالة اللي توصلك من تركي", "Open the message Turki sends you")],
+    guest: ["bronze", say("صار لك مكان", "Make yourself at home"), say("سوّ لك مستخدم جديد في الجهاز", "Create your own user on this system")],
+    store: ["bronze", say("جولة في المتجر", "Window shopping"), say("ادخل PlayStation®Store", "Enter PlayStation®Store")],
+    tour: ["silver", say("لفّيت الجهاز كله", "Full tour"), say("مر على كل أقسام القائمة", "Visit every section of the menu")],
+    code: ["gold", say("حافظ الأزرار", "Muscle memory"), say("أشهر شفرة في تاريخ الألعاب، بالأسهم أو بالسحب: فوق فوق، تحت تحت…", "The most famous code in gaming, with arrows or swipes: up up, down down…")],
+    platinum: ["platinum", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies")],
   };
-  const won = new Set((memory.get("cups") || []).filter((id) => cups[id]));
+  const trophy = (grade) => `<img src="${document.body.dataset.base}images/trophy-${grade}.png" width="128" height="128" alt="">`;
+  const won = new Set(saved("cups").filter((id) => cups[id]));
   const queue = [];
   let toasting = false;
   const notify = (note) => { queue.push(note); nextToast(); };
@@ -513,17 +622,16 @@
     won.add(id);
     memory.set("cups", [...won]);
     count("trophies", true);
-    const [color, title, , picture] = cups[id];
-    notify({ color, sound: "cup", html: `${icon(picture)}<span>${say("حصلت على كأس", "You have earned a trophy.")}<b>${icon("cup")}${title}</b></span>` });
+    const [grade, title] = cups[id];
+    notify({ sound: "cup", html: `${trophy(grade)}<span>${say("حصلت على كأس", "You have earned a trophy.")}<b>${trophy(grade)}${title}</b></span>` });
     if (won.size === Object.keys(cups).length - 1 && !won.has("platinum")) win("platinum");
   }
   function nextToast() {
     if (toasting || !queue.length) return;
     toasting = true;
-    const { color = "#fff", kind = "", sound, html, title, tap } = queue.shift();
+    const { kind = "", sound, html, title, tap } = queue.shift();
     const toast = $("#toast");
     setTimeout(() => {
-      toast.style.setProperty("--cup", color);
       toast.className = kind;
       toast.innerHTML = html;
       if (title) $("b", toast).textContent = title;
@@ -537,8 +645,8 @@
     }, kind ? 0 : 900);
   }
   function drawCups() {
-    $("#cup-list").innerHTML = Object.entries(cups).map(([id, [color, title, how]]) =>
-      `<li class="${won.has(id) ? "" : "locked"}" style="--cup:${won.has(id) ? color : "#fff"}">${icon("cup")}<span><b>${title}</b>${won.has(id) ? say("عندك", "Earned") : how}</span></li>`).join("");
+    $("#cup-list").innerHTML = Object.entries(cups).map(([id, [grade, title, how]]) =>
+      `<li class="${won.has(id) ? "" : "locked"}"><span class="plaque">${trophy(won.has(id) ? grade : "lock")}</span><span><b>${trophy(grade)}${title}</b>${won.has(id) ? say("عندك", "Earned") : how}</span></li>`).join("");
     $("#cup-count").textContent = say(`جمعت ${won.size} من ${Object.keys(cups).length}`, `${won.size} of ${Object.keys(cups).length} earned`);
   }
 
@@ -580,47 +688,55 @@
 
   /* ---------- الاتصال، الرسائل، وشريط الأخبار ---------- */
   function status() {
-    const waiting = threads.filter((t) => t.unread);
-    $("#online").textContent = pals.length;
+    const waiting = mails.filter((m) => m.unread);
+    $("#online").textContent = pals.filter((f) => f.li.isConnected).length;
     $("#unread").textContent = waiting.length || "";
     root.classList.toggle("has-mail", !!waiting.length);
-    for (const pal of pals) pal.li.classList.toggle("unread", waiting.some((t) => t.id === "mail-" + pal.github));
-    for (const t of threads) t.li.classList.toggle("unread", t.unread);
+    for (const pal of pals) pal.li.classList.toggle("unread", waiting.some((m) => m.other.pal === pal));
+    for (const m of mails) m.li.classList.toggle("unread", m.unread);
   }
-  function deliver(thread) {
-    thread.add("them", say(...thread.fresh));
-    thread.unread = !read.has(thread.id);
-    if (openPage?.id === "page-" + thread.id && thread.unread) {
-      win("mail");
-      thread.unread = false;
-      read.add(thread.id);
-      memory.set("read", [...read]);
-      scroller.scrollTop = scroller.scrollHeight;
-    }
+  const friendsCat = cats[cats.length - 1];
+  // الجديد فوق، والمؤشر يبقى على نفس العنصر
+  function put(mail) {
+    const li = friendsCat.items[friendsCat.at];
+    const first = friendsCat.all.find((x) => x.dataset.in === mail.li.dataset.in);
+    first.before(mail.li);
+    sync(friendsCat, li?.matches(".empty") ? null : li);
+  }
+  function deliver(mail) {
+    mail.unread = !read.has(mail.id);
+    put(mail);
     status();
   }
-  function openThread(id) {
+  function openMail(mail) {
     $("#toast").classList.remove("on");
-    if (view === "store") return;
+    if (view === "store" || view === "sheet" || (view === "panel" && under === "sheet")) return;
     if (view === "ask") hideAsk();
     if (view === "panel") hidePanel();
-    remember({ page: id }, "#" + id);
+    if (view === "page") hidePage();
+    const place = location.pathname + location.search, { panel: aside, ask: asked, folder } = history.state || {};
+    if (framed || folder === "received") { /* المكان نفسه */ }
+    else if (aside || asked) history.replaceState({ folder: "received" }, "", place);
+    else remember({ folder: "received" }, place);
+    goFolder("received");
+    cats[now].at = cats[now].items.indexOf(mail.li);
+    layout();
     SOUND.play("enter");
-    openFromHash(id);
+    readMail(mail);
   }
   const signedIn = () => notify({ kind: "note", html: `${bare("friends")}<span>${say("تم تسجيل الدخول", "Signed in.")}</span>` });
   let mailed = false;
   try { mailed = !!sessionStorage.getItem("mailed"); } catch {}
   function connect() {
-    const waiting = threads.filter((t) => t.fresh);
+    const waiting = mails.filter((m) => m.fresh);
     if (mailed) { waiting.forEach(deliver); return online(); }
     waiting.filter((t) => read.has(t.id)).forEach(deliver);
     setTimeout(() => { signedIn(); online(); }, 1500);
     setTimeout(() => {
-      for (const thread of waiting.filter((t) => !read.has(t.id))) {
-        deliver(thread);
-        if (!thread.unread) continue;
-        notify({ kind: "mail", sound: "mail", title: thread.name, tap: () => openThread(thread.id), html: `${thread.face}<span>${say("وصلتك رسالة جديدة", "You have a new message.")}<b dir="auto"></b></span>` });
+      for (const mail of waiting.filter((t) => !read.has(t.id))) {
+        deliver(mail);
+        if (!mail.unread) continue;
+        notify({ kind: "mail", sound: "mail", title: mail.other.name, tap: () => openMail(mail), html: `${mail.other.face}<span>${say("وصلتك رسالة جديدة", "You have a new message.")}<b dir="auto"></b></span>` });
       }
       try { sessionStorage.setItem("mailed", 1); } catch {}
     }, 9000);
@@ -643,8 +759,8 @@
     const line = $("#news span"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const rest = (ms) => new Promise((done) => setTimeout(done, ms));
     for (let i = 0; ; i++) {
-      const waiting = threads.find((t) => t.unread);
-      line.textContent = waiting && i % 2 === 0 ? say("رسالة جديدة من ", "New message from ") + waiting.name : tips[i % tips.length];
+      const waiting = mails.find((m) => m.unread);
+      line.textContent = waiting && i % 2 === 0 ? say("رسالة جديدة من ", "New message from ") + waiting.other.name : tips[i % tips.length];
       if (calm) { await rest(9000); continue; }
       const width = line.offsetWidth;
       if (!width) { await rest(2000); continue; }
@@ -657,21 +773,22 @@
   }
 
   /* ---------- شاشات السؤال ---------- */
-  let question = null, after = null;
+  let question = null;
   const nameBox = $("#ask-name");
-  function ask({ text, answers = [], input = false, at = 0 }) {
-    question = { answers, input };
+  function ask({ text, answers = [], name = "", at = 0 }) {
+    question = { answers, name };
     if (view !== "ask") remember({ ask: true });
     view = "ask";
     $("#ask-text").textContent = text;
-    nameBox.hidden = !input;
-    nameBox.value = "";
+    nameBox.hidden = !name;
+    nameBox.textContent = name;
+    $("#ask").classList.toggle("naming", !!name);
     const buttons = answers.map(([label], i) => {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = label;
       button.onclick = () => { aim(i); choose(); };
-      button.onpointerenter = () => aim(i);
+      HOVER(button, () => { if (question && question.at !== i) aim(i); });
       return button;
     });
     $("#ask .answers").replaceChildren(...buttons);
@@ -679,46 +796,186 @@
     root.classList.add("questioned");
     $("#xmb").inert = true;
     hints();
-    aim(at);
-    if (input) nameBox.focus(); else if (!answers.length) $("#ask-back").focus();
+    aim(name ? -1 : at);
+    if (!answers.length) $("#ask-back").focus();
   }
+  // -1 هي خانة الاسم
   function aim(i) {
     question.at = i;
-    $$("#ask .answers button").forEach((b, j) => { b.classList.toggle("here", i === j); if (i === j && !question.input) b.focus(); });
+    [nameBox, ...$$("#ask .answers button")].forEach((b, j) => { b.classList.toggle("here", i === j - 1); if (i === j - 1) b.focus({ preventScroll: true }); });
+    $("#ask-enter span").textContent = i < 0 ? "Edit" : "Enter";
   }
   function choose() {
+    if (question?.at === -1) return editName();
     const answer = question?.answers[question.at];
     if (!answer) return;
-    if (question.input && !nameBox.value.trim()) return nameBox.focus();
     SOUND.play("enter");
-    const value = nameBox.value.trim();
+    const value = question.name;
     closeAsk(answer[1] && (() => answer[1](value)));
   }
+  function editName() {
+    SOUND.play("enter");
+    root.classList.add("writing");
+    $("#ask").inert = true;
+    KEYBOARD.show({ title: say("اسم المستخدم", "User Name"), value: question.name, max: 16, done(value) {
+      root.classList.remove("writing");
+      $("#ask").inert = false;
+      if (value?.trim()) question.name = nameBox.textContent = value.trim();
+      aim(value === null ? -1 : 0);
+    } });
+  }
+  nameBox.onclick = () => { aim(-1); choose(); };
+  HOVER(nameBox, () => { if (question?.name && question.at !== -1) aim(-1); });
   // الرجوع من المتصفح يقفل السؤال، والجواب يتنفذ بعد ما يقفل
   function closeAsk(then) {
     after = then || null;
     if (history.state?.ask) history.back(); else hideAsk();
   }
   function hideAsk() {
+    KEYBOARD.hide();
+    root.classList.remove("writing");
+    $("#ask").inert = false;
     question = null;
     root.classList.remove("questioned");
     $("#xmb").inert = false;
     view = "menu";
     hints();
     focus();
-    const then = after;
-    after = null;
-    then?.();
+    runAfter();
   }
   $("#ask-enter").onclick = choose;
   $("#ask-back").onclick = () => { SOUND.play("back"); closeAsk(); };
-  nameBox.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); choose(); } });
+
+  /* ---------- شاشة الرسالة ---------- */
+  const sheetBox = $("#sheet"), part = (name) => $(`[data-part="${name}"]`, sheetBox);
+  const parts = ["to", "subject", "text", "send"];
+  let sheet = null;
+  function showSheet(next) {
+    sheet = next;
+    if (view !== "sheet") remember({ sheet: true });
+    view = "sheet";
+    root.classList.add("mailing");
+    sheetBox.classList.toggle("reading-mail", !!sheet.mail);
+    $("#xmb").inert = true;
+    drawSheet();
+    part("text").scrollTop = 0;
+    hints();
+    aimSheet(sheet.at);
+  }
+  function drawSheet() {
+    const { mail } = sheet;
+    $("#sheet-who").textContent = mail?.inbox ? say("من", "From") : say("إلى", "To");
+    part("to").textContent = mail ? mail.other.name : sheet.to ? person(sheet.to).name : "";
+    part("subject").textContent = sheet.subject;
+    part("text").textContent = sheet.text;
+    part("send").textContent = mail ? say("رد", "Reply") : say("إرسال", "Send");
+    part("send").hidden = !!mail && !mail.inbox;
+    part("send").disabled = !mail && !sheet.to;
+    sheetBox.classList.toggle("ready", !mail && !!sheet.to);
+    for (const name of parts.slice(0, 3)) part(name).tabIndex = mail ? -1 : 0;
+  }
+  function aimSheet(name) {
+    sheet.at = name;
+    for (const n of parts) part(n).classList.toggle("here", n === name);
+    const at = name && part(name);
+    if (at && !at.hidden) at.focus({ preventScroll: true }); else sheetBox.focus({ preventScroll: true });
+    $("#sheet-enter").hidden = !name;
+    $("#sheet-enter span").textContent = name === "subject" || name === "text" ? "Edit" : "Enter";
+  }
+  function useSheet() {
+    const name = sheet.at;
+    if (sheet.mail) {
+      if (!sheet.mail.inbox) return;
+      SOUND.play("enter");
+      const { other, subject } = sheet.mail;
+      return showSheet({ to: other.who, subject: /^re:/i.test(subject) ? subject : "Re: " + subject, text: "", at: "text" });
+    }
+    if (name === "to") return openPanel("to");
+    if (name === "send") return part("send").disabled ? undefined : sendMail();
+    SOUND.play("enter");
+    root.classList.add("writing");
+    sheetBox.inert = true;
+    const text = name === "text";
+    KEYBOARD.show({ title: text ? say("الرسالة", "Message") : say("الموضوع", "Subject"), value: sheet[name], max: text ? 512 : 64, lines: text, big: true, done(value) {
+      root.classList.remove("writing");
+      sheetBox.inert = false;
+      if (value !== null) sheet[name] = value;
+      drawSheet();
+      aimSheet(value === null ? name : text ? "send" : "text");
+    } });
+  }
+  function sheetKey(key) {
+    if (key === "enter") return useSheet();
+    if (key === "back") return $("#sheet-back").click();
+    const step = key === "down" ? 1 : key === "up" ? -1 : 0;
+    if (sheet.mail) return void part("text").scrollBy({ top: step * 80, behavior: "smooth" });
+    const next = parts[parts.indexOf(sheet.at) + step];
+    if (step && next && !part(next).disabled) { aimSheet(next); SOUND.play("move"); }
+  }
+  function closeSheet(then) {
+    after = then || null;
+    if (history.state?.sheet) history.back(); else hideSheet();
+  }
+  function hideSheet() {
+    KEYBOARD.hide();
+    sheetBox.inert = false;
+    root.classList.remove("writing", "mailing");
+    sheet = null;
+    view = "menu";
+    $("#xmb").inert = false;
+    hints();
+    focus();
+    runAfter();
+  }
+  for (const name of parts) {
+    part(name).onclick = () => { if (sheet.mail && name !== "send") return; aimSheet(name); useSheet(); };
+    const point = () => { if (sheet && !sheet.mail && sheet.at !== name && !part(name).disabled) aimSheet(name); };
+    HOVER(part(name), point);
+    part(name).onfocus = point;
+  }
+  $("#sheet-enter").onclick = () => useSheet();
+  $("#sheet-back").onclick = () => { SOUND.play("back"); closeSheet(); };
+
+  function readMail(mail) {
+    if (mail.fresh) win("mail");
+    if (mail.unread) {
+      mail.unread = false;
+      read.add(mail.id);
+      memory.set("read", [...read]);
+      status();
+    }
+    showSheet({ mail, subject: mail.subject, text: mail.text, at: mail.inbox ? "send" : "" });
+  }
+  const compose = ({ to = "" } = {}) => showSheet({ to, subject: "", text: "", at: to ? "subject" : "to" });
+  function sendMail() {
+    const { to, subject, text } = sheet;
+    if (!subject.trim() && !text.trim()) { SOUND.play("back"); return aimSheet("subject"); }
+    SOUND.play("enter");
+    const m = { to, subject: subject.trim(), text };
+    outbox.push(m);
+    memory.set("sent", outbox.slice(-30));
+    const mail = letter(m, "s" + (outbox.length - 1));
+    mails.unshift(mail);
+    closeSheet(() => { put(mail); post(m, mail.other); });
+  }
+  // الموقع ما يقدر يوصّل لأحد غير عبدالعزيز، فنقولها بصراحة
+  function post({ to, subject, text }, other) {
+    if (!ready) return;
+    const title = (to === "me" ? "" : `[${other.name}] `) + (subject || say("رسالة من الموقع", "Message from the site"));
+    const body = text + (guest ? "\n\n" + guest : "");
+    const kept = say("انحفظت رسالتك في المرسلة.", "Your message was saved in Sent.");
+    const reach = to === "me" ? say("تبي ترسلها له بالبريد عشان توصله؟", `Do you want to email it so it reaches ${myName}?`)
+      : say(`${other.name} ما توصله من الموقع. تبي ترسلها لعبدالعزيز بالبريد؟`, `The site can't deliver it to ${other.name}. Do you want to email it to Abdulaziz instead?`);
+    ask({ text: kept + "\n" + reach, answers: [[YES, async () => {
+      if (!site.formEndpoint) return void open(`mailto:${site.email}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`, framed ? "_blank" : "_self");
+      let ok = false;
+      try { ok = (await fetch(site.formEndpoint, { method: "POST", body: new URLSearchParams({ subject: title, message: body }), headers: { Accept: "application/json" } })).ok; } catch {}
+      ask({ text: ok ? say("وصلت رسالتك، شكرًا لك.", "Your message was sent. Thank you.") : say("ما انرسلت الرسالة. تأكد من الاتصال وحاول مرة ثانية.", "The message was not sent. Check your connection and try again."), answers: [[OK]] });
+    }], [NO]] });
+  }
 
   /* ---------- المستخدمون ---------- */
   const YES = say("نعم", "Yes"), NO = say("لا", "No"), OK = say("موافق", "OK");
-  const users = (memory.get("users") || []).filter((n) => typeof n === "string").slice(0, 8);
-  let guest = memory.get("user") || "";
-  if (!users.includes(guest)) guest = "";
   function drawUsers() {
     const cat = cats[0], list = $("ul", cat.section);
     $$('[data-act="login"]', list).forEach((li) => li.remove());
@@ -740,6 +997,7 @@
     guest = name;
     memory.set("user", name);
     drawUsers();
+    applySettings();
     layout();
     signedIn();
   }
@@ -748,7 +1006,8 @@
     ask({ text: say(`تبي تحذف المستخدم ${name}؟`, `Do you want to delete the user ${name}?`), at: 1, answers: [[YES, () => {
       users.splice(users.indexOf(name), 1);
       memory.set("users", users);
-      if (guest === name) { guest = ""; memory.set("user", ""); }
+      memory.set(drawer(name), null);
+      if (guest === name) { guest = ""; memory.set("user", ""); applySettings(); }
       drawUsers();
       layout();
       focus();
@@ -756,6 +1015,9 @@
   }
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
   const actions = {
+    none() {},
+    read(li) { readMail(mails.find((m) => m.li === li)); },
+    compose() { compose(); },
     me() { remember({ page: "about" }, "#about"); showPage("about"); },
     login(li) { const name = $("h3", li).textContent; if (name !== guest) signIn(name); focus(); },
     power() {
@@ -772,7 +1034,9 @@
     },
     newuser() {
       if (users.length >= 8) return ask({ text: say("ما تقدر تضيف مستخدمين أكثر", "No more users can be created."), answers: [[OK]] });
-      ask({ text: say("اكتب اسم المستخدم", "Enter a user name."), input: true, answers: [[OK, (name) => {
+      let n = 1;
+      while (users.includes("User " + n)) n++;
+      ask({ text: say("اكتب اسم المستخدم", "Enter a user name."), name: "User " + n, answers: [[OK, (name) => {
         if (!users.includes(name)) users.push(name);
         memory.set("users", users);
         win("guest");
@@ -869,7 +1133,7 @@
     if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
     clipBox?.remove();
     clipBox = null;
-    if (id) clipTimer = setTimeout(() => startClip(li), 2500);
+    if (id) clipTimer = setTimeout(() => startClip(li), 6500);
   }
   function startClip(li) {
     const url = li.dataset.clip;
@@ -927,7 +1191,7 @@
 
   function hints() {
     // مثل الجهاز: القائمة نفسها ما فيها تلميحات، تطلع في الشاشات اللي داخلها
-    const more = view === "menu" && (!!selected().dataset.theme || selected().dataset.act === "login");
+    const more = view === "menu" && (!!selected().dataset.theme || selected().dataset.act === "login" || !!selected().dataset.pal);
     root.classList.toggle("guide", more);
     $("#hint-enter").hidden = view !== "panel";
     $("#hint-options").hidden = !more;
@@ -961,16 +1225,16 @@
     }
     if (view === "off" || view === "boot") return boot();
     if (view === "store") return;
+    if (KEYBOARD.open) return KEYBOARD.press(key);
     if (view === "ask") {
       if (key === "enter") return question.answers.length ? choose() : undefined;
       if (key === "back") return $("#ask-back").click();
       const next = question.at + (key === "right" ? side : key === "left" ? -side : key === "down" ? 1 : key === "up" ? -1 : 0);
-      if (next !== question.at && question.answers[next]) { aim(next); SOUND.play("move"); }
+      if (next !== question.at && (question.answers[next] || (next === -1 && question.name))) { aim(next); SOUND.play("move"); }
       return;
     }
-    if (["up", "down", "left", "right"].includes(key)) {
-      spell(key);
-    }
+    if (view === "sheet") return sheetKey(key);
+    if (["up", "down", "left", "right"].includes(key)) spell(key);
     if (view === "page") {
       if (key === "back") back();
       if (key === "up" || key === "down") scroller.scrollBy({ top: key === "down" ? 120 : -120, behavior: "smooth" });
@@ -995,20 +1259,21 @@
   let lastKey = 0;
   addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (KEYBOARD.open) { if (!event.isComposing) KEYBOARD.type(event); return; }
     const field = event.target.closest("input, textarea");
     if (field && event.key !== "Escape") return;
     if (event.code === "KeyM") return toggleSound();
     const key = event.code === "KeyT" ? "options" : keys[event.key];
     if (!key) { if (view === "off" && !asking() && event.key.length === 1) boot(); return; }
     // الأزرار والروابط العادية تشتغل بطريقتها
-    if (key === "enter" && event.target.closest("#top button, #top a, #hints button, .page a, .page button")) return;
+    if (key === "enter" && event.target.closest("#top button, #top a, #hints button, #sheet .keys button, .page a, .page button")) return;
     event.preventDefault();
     if (event.repeat && (key === "enter" || key === "back" || event.timeStamp - lastKey < 110)) return;
     lastKey = event.timeStamp;
     press(key);
   });
 
-  const pad = { 12: "up", 13: "down", 14: "left", 15: "right", 0: "enter", 1: "back", 3: "options" };
+  const pad = { 12: "up", 13: "down", 14: "left", 15: "right", 0: "enter", 1: "back", 3: "options", 2: "square", 4: "l1", 5: "r1", 6: "l2", 7: "r2", 8: "select", 9: "start" };
   const held = {};
   let padLoop = 0;
   function readPad(time) {
@@ -1018,10 +1283,10 @@
     const down = new Set(Object.keys(pad).filter((b) => game.buttons[b]?.pressed).map((b) => pad[b]));
     if (y < -0.6) down.add("up"); if (y > 0.6) down.add("down");
     if (x < -0.6) down.add("left"); if (x > 0.6) down.add("right");
-    for (const key of ["up", "down", "left", "right", "enter", "back", "options"]) {
+    for (const key of new Set(Object.values(pad))) {
       if (!down.has(key)) { held[key] = 0; continue; }
       if (!held[key]) { held[key] = time + 380; press(key); }
-      else if (time > held[key] && !["enter", "back", "options"].includes(key)) { held[key] = time + 110; press(key); }
+      else if (time > held[key] && ["up", "down", "left", "right", "square", "l1", "r1"].includes(key)) { held[key] = time + 110; press(key); }
     }
     padLoop = requestAnimationFrame(readPad);
   }
@@ -1077,14 +1342,13 @@
   });
 
   xmb.addEventListener("contextmenu", (event) => {
-    if (!selected().dataset.theme && selected().dataset.act !== "login") return;
+    if (!selected().dataset.theme && selected().dataset.act !== "login" && !selected().dataset.pal) return;
     event.preventDefault();
     options();
   });
 
   /* ---------- نموذج الرسالة ---------- */
   const form = $("#form"), result = $("#status");
-  const ready = site.formEndpoint || site.email;
   if (!ready && !preview) {
     $("#message").remove();
     const last = cats[cats.length - 1];

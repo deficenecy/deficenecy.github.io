@@ -21,36 +21,26 @@ window.SITE = {
     { name: "تركي", nameEn: "Turki", github: "9de" },
   ],
 
-  // صندوق الرسائل: قصة بينك وبين أصحابك، يشوفها اللي يدخل جهازك.
-  // from: يوزر الصديق في GitHub (تطلع صورته واسمه)، أو اكتب name لشخص ثاني.
-  // كل سطر: [مين كتب ("me" أنت، "them" هو)، بالعربي، بالإنجليزي]
+  // صندوق الرسائل: كل سطر رسالة لحالها، والأحدث فوق.
+  // from: رسالة مستلمة، to: رسالة أرسلتها أنت. اكتب يوزر الصديق في GitHub أو أي اسم ثاني.
+  // subject و text: [النسخة العربية، النسخة الإنجليزية]. الجهاز ما كان فيه عربي، فالأولى بالمعرّب
   // fresh: الرسالة الجديدة اللي يوصل إشعارها بعد ما يشتغل الجهاز بشوي
   messages: [
-    {
-      from: "9de",
-      lines: [
-        ["them", "وينك؟ ادخل بلاك أوبس", "Where are you? Get on Black Ops"],
-        ["me", "جاي، بس التحديث مطوّل", "Coming, the update is taking forever"],
-        ["them", "كل مرة التحديث عندك أنت", "It's always your update"],
-        ["me", "النت والله مو أنا", "It's the internet, I swear"],
-        ["them", "طيب زومبي؟ راوند واحد بس", "Zombies then? Just one round"],
-        ["me", "عندي اختبار بكرة", "I have an exam tomorrow"],
-        ["them", "نفس كلامك أمس، وخلصنا الفجر", "You said that yesterday and we finished at dawn"],
-        ["me", "خلاص راوند واحد", "Fine, one round"],
-      ],
-      fresh: ["شايفك أونلاين بس ما ترد، فيه أحد داخل جهازك؟ إذا مو أنت يا عبدالعزيز سلّم عليه، وقول له يشوف مشاريعك", "You're online but not answering, is someone on your PS3? If it's not you Abdulaziz, tell them hi, and tell them to check your projects"],
-    },
-    {
-      name: "xSNIPERx_99",
-      lines: [
-        ["them", "خلاص نزّلت لك بلاك أوبس 3 على حسابك", "Done, I downloaded Black Ops 3 on your account"],
-        ["me", "كفو! كم باقي عليه؟", "Legend! How much is left?"],
-        ["them", "99% من ساعتين", "99% for two hours"],
-        ["me", "ههههه عادي متعودين", "Haha normal, we're used to it"],
-        ["them", "إذا خلص كلمني ندخل Nuk3town", "Tell me when it's done, we'll play Nuk3town"],
-        ["me", "تم", "Deal"],
-      ],
-    },
+    { from: "9de", subject: ["shayfk online", "I see you online"], text: ["shayfk online bs ma trd, feh a7d da5l jhazk? etha mo ent ya abdulaziz slm 3leh, w gol lah yshof msharee3k", "You're online but not answering, is someone on your PS3? If it's not you Abdulaziz, tell them hi, and tell them to check your projects"], fresh: true },
+    { to: "9de", subject: ["Re: zombie?", "Re: zombie?"], text: ["5la9 round wa7d", "Fine, one round"] },
+    { from: "9de", subject: ["Re: zombie?", "Re: zombie?"], text: ["nfs klamk ams, w 5l9na elfjr", "You said that yesterday and we finished at dawn"] },
+    { to: "9de", subject: ["Re: zombie?", "Re: zombie?"], text: ["3ndi e5tbar bkra", "I have an exam tomorrow"] },
+    { from: "9de", subject: ["zombie?", "zombie?"], text: ["6yb zombie? round wa7d bs", "Zombies then? Just one round"] },
+    { to: "9de", subject: ["Re: weenk?", "Re: where are you?"], text: ["elnet wallah mo ana", "It's the internet, I swear"] },
+    { from: "9de", subject: ["Re: weenk?", "Re: where are you?"], text: ["kl mrra elt7deeth 3ndk ent", "It's always your update"] },
+    { to: "9de", subject: ["Re: weenk?", "Re: where are you?"], text: ["jay bs elt7deeth m6awwl", "Coming, the update is taking forever"] },
+    { from: "9de", subject: ["weenk?", "where are you?"], text: ["weenk? ed5l black ops", "Where are you? Get on Black Ops"] },
+    { to: "xSNIPERx_99", subject: ["Re: Nuk3town", "Re: Nuk3town"], text: ["tm", "Deal"] },
+    { from: "xSNIPERx_99", subject: ["Nuk3town", "Nuk3town"], text: ["etha 5l9 klmni nd5l Nuk3town", "Tell me when it's done, we'll play Nuk3town"] },
+    { to: "xSNIPERx_99", subject: ["Re: black ops 3", "Re: black ops 3"], text: ["hhhhh 3adi mt3wdeen", "Haha normal, we're used to it"] },
+    { from: "xSNIPERx_99", subject: ["Re: black ops 3", "Re: black ops 3"], text: ["99% mn sa3teen", "99% for two hours"] },
+    { to: "xSNIPERx_99", subject: ["Re: black ops 3", "Re: black ops 3"], text: ["kfooo! km bagi 3leh?", "Legend! How much is left?"] },
+    { from: "xSNIPERx_99", subject: ["black ops 3", "black ops 3"], text: ["5la9 nzlt lk black ops 3 3la 7sabk", "Done, I downloaded Black Ops 3 on your account"] },
   ],
 
   // روابط حساباتك كاملة، مثال: "https://x.com/username"

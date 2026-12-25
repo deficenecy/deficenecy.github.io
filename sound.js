@@ -1,5 +1,5 @@
 /*
-  الأصوات في مجلد sounds، ومصادرها في README.md.
+  الأصوات في مجلد sounds، ومصادرها في NOTES.md.
   تبي تغيّر صوت؟ استبدل ملفه بملف له نفس الاسم.
 */
 window.SOUND = (() => {
@@ -46,7 +46,7 @@ window.SOUND = (() => {
   }
 
   // القائمة نفسها بدون موسيقى مثل الجهاز. أغنية اللعبة تبدأ لما توقف عليها شوي، وتخفت كلها قبل ما تبدأ الثانية
-  const WAIT = 1900;
+  const WAIT = 2500;
   let theme = "", current = "", themeGain, themeTimer = 0;
   function syncTheme() {
     if (!ctx) return;
