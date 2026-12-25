@@ -182,10 +182,13 @@ form .go { justify-self: start; margin: 0; }
 .open:focus-visible, .page:focus-visible { outline: none; }
 
 /* تنبيه الكأس */
-#toast { position: fixed; z-index: 7; top: max(76px, 7.2vh + clamp(36px, 5.6vh, 50px) + 14px); inset-inline-end: max(16px, 4vw); display: flex; align-items: center; gap: 16px; padding: 12px 22px; border-radius: 10px; background: #000b; border: 1px solid #fff5; opacity: 0; transform: translateX(calc(var(--side) * 40px)); transition: opacity .35s, transform .45s var(--ease); pointer-events: none; font-size: 15px; line-height: 1.6; }
-#toast.on { opacity: 1; transform: none; }
-#toast .icon { width: 38px; height: 38px; fill: var(--cup); }
-#toast b { display: block; font-size: 17px; }
+/* نفس قياسات وتوقيت تنبيه الكأس في محاكي RPCS3 (شاشة 1280×720): ينزلق 1.5 ثانية ويظهر في ثانية، وبعد 5 ثواني يرجع */
+#toast { --u: max(.1389vh, .95px); position: fixed; z-index: 11; top: 7.6vh; inset-inline-end: 5.3vw; display: flex; align-items: center; gap: calc(var(--u) * 12); max-width: calc(100vw - 24px); min-height: calc(var(--u) * 72); padding: calc(var(--u) * 9) calc(var(--u) * 18) calc(var(--u) * 9) calc(var(--u) * 10); border-radius: calc(var(--u) * 7); background: #3f403fe0; opacity: 0; visibility: hidden; transform: translateX(calc(var(--side) * (100% + 5.3vw))); transition: transform 1.5s cubic-bezier(.65, 0, .35, 1), opacity 1s .5s, visibility 0s 1.5s; pointer-events: none; font-size: calc(var(--u) * 17); line-height: 1.5; }
+[dir="rtl"] #toast { padding-inline: calc(var(--u) * 10) calc(var(--u) * 18); }
+#toast.on { opacity: 1; visibility: visible; transform: none; transition: transform 1.5s cubic-bezier(.65, 0, .35, 1), opacity 1s, visibility 0s; }
+#toast .icon { flex: none; width: calc(var(--u) * 53); height: calc(var(--u) * 53); fill: var(--cup); }
+#toast b { display: block; font-weight: 400; }
+.earning #clock { opacity: 0; }
 
 /* شاشة التشغيل */
 #boot { z-index: 9; width: 100%; display: grid; place-content: center; justify-items: center; gap: 26px; background: #000; transition: background-color .3s, opacity .9s, visibility .9s; }
@@ -210,6 +213,7 @@ form .go { justify-self: start; margin: 0; }
 .on-air #boot { opacity: 0; visibility: hidden; }
 
 @media (max-width: 700px) {
+  #toast { --u: .9px; top: 10px; inset-inline-end: 12px; }
   :root { --row: calc(27vh + 112px); }
   :root { --icon: 44px; --cat: 58px; --text: 56px; --head: 76px; }
   .cat span { font-size: 14px; }
@@ -219,7 +223,6 @@ form .go { justify-self: start; margin: 0; }
   #clock { top: 10px; width: auto; height: 40px; padding-inline: 14px 14px; gap: 7px; font-size: 15px; }
   .text p { font-size: 14px; line-height: 1.5; }
   :root { --gutter: 20px; }
-  #toast { top: auto; bottom: 76px; }
   .card { gap: 18px; }
   .card img, .card .icon { width: 92px; height: 92px; }
   .page dl { grid-template-columns: 2fr 5fr; gap: 8px 16px; font-size: 15px; }
@@ -235,7 +238,6 @@ form .go { justify-self: start; margin: 0; }
   #boot .ps3, #boot .ps3-name { left: 8%; width: 84%; top: calc(45.28% - 14.6vw); }
   #boot .warning { left: 9%; width: 82%; }
   #clock { width: auto; padding-inline: 18px; }
-  #toast { top: auto; bottom: 76px; }
 }
 @media (max-height: 520px) {
   :root { --icon: 34px; --cat: 46px; --text: 58px; --head: 60px; }

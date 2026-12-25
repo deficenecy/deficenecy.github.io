@@ -402,6 +402,12 @@
     code: ["#f0c14a", say("حافظ الأزرار", "Muscle memory"), say("كأس مخفي: أشهر شفرة أزرار في تاريخ الألعاب", "Hidden: the most famous button code in gaming")],
     platinum: ["#a9dcf5", say("البلاتينيوم", "Platinum"), say("اجمع كل الكؤوس الثانية", "Collect all the other trophies")],
   };
+  const grade = {
+    "#c98a5b": say("حصلت على كأس برونزي.", "You have earned a bronze trophy."),
+    "#cfd6de": say("حصلت على كأس فضي.", "You have earned a silver trophy."),
+    "#f0c14a": say("حصلت على كأس ذهبي.", "You have earned a gold trophy."),
+    "#a9dcf5": say("حصلت على كأس بلاتيني.", "You have earned a platinum trophy."),
+  };
   const won = new Set((memory.get("cups") || []).filter((id) => cups[id]));
   const queue = [];
   let toasting = false;
@@ -420,11 +426,12 @@
     const toast = $("#toast");
     setTimeout(() => {
       toast.style.setProperty("--cup", color);
-      toast.innerHTML = `${icon("cup")}<span>${say("حصلت على كأس", "You earned a trophy")}<b>${title}</b></span>`;
+      toast.innerHTML = `${icon("cup")}<span>${grade[color]}<b>${title}</b></span>`;
       toast.classList.add("on");
+      root.classList.add("earning");
       SOUND.play("cup");
-      setTimeout(() => toast.classList.remove("on"), 3600);
-      setTimeout(() => { toasting = false; nextToast(); }, 4200);
+      setTimeout(() => toast.classList.remove("on"), 5000);
+      setTimeout(() => { toasting = false; root.classList.remove("earning"); nextToast(); }, 6600);
     }, 900);
   }
   function drawCups() {
