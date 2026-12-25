@@ -17,6 +17,34 @@ window.SOUND = (() => {
 
   const decode = (name) => (ready[name] ||= load(name).then((data) => data && new Promise((ok) => ctx.decodeAudioData(data, ok, () => ok(null))?.catch(() => {}))));
 
+  // مقطع الأغنية 30 ثانية ويعيد نفسه: يخفت في آخره، يسكت لحظة، ويرجع بهدوء بدل ما ينقطع
+  const FADE = 3.5, REST = 1;
+  const songs = new Map();
+  function song(url) {
+    const kept = songs.get(url) || decode(url).then((from) => {
+      if (!from) return null;
+      const rate = from.sampleRate, last = from.length;
+      const buffer = ctx.createBuffer(from.numberOfChannels, last + REST * rate, rate);
+      let sum = 0;
+      for (let c = 0; c < from.numberOfChannels; c++) {
+        const data = buffer.getChannelData(c);
+        data.set(from.getChannelData(c));
+        if (!c) for (let i = 0; i < last; i += 50) sum += data[i] * data[i];
+        for (let i = 0; i < 0.3 * rate; i++) data[i] *= i / (0.3 * rate);
+        for (let i = 0; i < FADE * rate; i++) data[last - 1 - i] *= Math.sin((i / (FADE * rate)) * Math.PI / 2) ** 2;
+      }
+      // الأغاني تتساوى في العلو
+      return { buffer, level: Math.min(1.5, 0.09 / (Math.sqrt(sum / (last / 50)) || 1)) };
+    });
+    songs.delete(url);
+    songs.set(url, kept);
+    kept.then((got) => { delete ready[url]; delete raw[url]; if (!got) songs.delete(url); });
+    // آخر 8 أغاني بس تبقى في الذاكرة
+    if (songs.size > 8) songs.delete(songs.keys().next().value);
+    return kept;
+  }
+
+
   function init() {
     if (ctx) { if (!document.hidden) ctx.resume(); return; }
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -61,16 +89,11 @@ window.SOUND = (() => {
       themeGain = null;
     }
     if (!url) return;
-    decode(url); // تتجهز من الحين عشان تبدأ في وقتها
+    song(url); // تتجهز من الحين عشان تبدأ في وقتها
     themeTimer = setTimeout(async () => {
-      const buffer = await decode(url);
-      if (current !== url) return;
-      if (!buffer) return;
-      // الأغاني تتساوى في العلو
-      const data = buffer.getChannelData(0);
-      let sum = 0, n = 0;
-      for (let i = 0; i < data.length; i += 50) { sum += data[i] * data[i]; n++; }
-      const level = Math.min(1.5, 0.09 / (Math.sqrt(sum / n) || 1));
+      const got = await song(url);
+      if (current !== url || !got) return;
+      const { buffer, level } = got;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
@@ -98,7 +121,7 @@ window.SOUND = (() => {
 
   return {
     state, init, syncMusic,
-    ahead(urls) { if (ctx && state.sound && state.music) urls.forEach(load); },
+    ahead(urls) { if (ctx && state.sound && state.music) urls.forEach((url) => songs.has(url) || load(url)); },
     theme(url) { theme = url || ""; syncTheme(); },
     play(name) { skipped.delete(name); if (ctx && state.sound) start(name); },
     // تخطي التشغيل يخفت صوته بهدوء بدل ما ينقطع

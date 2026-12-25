@@ -180,15 +180,20 @@
       clearTimeout(artTimer);
       const show = () => {
         for (const img of $$("img", art)) img.classList.toggle("on", img.dataset.for === artOf);
-        document.getElementById(artOf)?.classList.add("inserted"); // ديسك اللعبة يتبدل بغلافها
+        const li = document.getElementById(artOf);
+        li?.classList.add("inserted"); // ديسك اللعبة يتبدل بغلافها
+        // والجهاز تعرّف عليه، فلما تطلع منه يبقى الديسك المطبوع حق اللعبة
+        const disc = li && $(".disc[data-label]", li);
+        if (disc) setTimeout(() => { disc.src = disc.dataset.label; disc.removeAttribute("data-label"); }, 350);
       };
       $$(".inserted").forEach((li) => li.classList.remove("inserted"));
       for (const img of $$("img", art)) img.classList.remove("on");
       if (id && selected().dataset.art) artTimer = setTimeout(show, ART_AT);
     }
-    SOUND.theme(id ? selected().dataset.theme : "");
+    SOUND.theme(id && view !== "listen" ? selected().dataset.theme : "");
     // أغاني القسم تتحمل من أول ما توصله
-    if (id && selected().dataset.theme) SOUND.ahead(cats[now].items.map((li) => li.dataset.theme).filter(Boolean));
+    const { items, at } = cats[now];
+    if (id && selected().dataset.theme) SOUND.ahead((selected().dataset.art ? items : items.slice(Math.max(0, at - 1), at + 2)).map((li) => li.dataset.theme).filter(Boolean));
   };
   for (const li of $$("[data-art]")) {
     const img = new Image();
@@ -364,6 +369,9 @@
     if (view === "page") {
       SOUND.play("back");
       if (history.state?.page) history.back(); else { history.replaceState(null, "", location.pathname + location.search); hidePage(); }
+    } else if (view === "listen") {
+      SOUND.play("back");
+      if (history.state?.listen) history.back(); else hidePlayer();
     } else if (view === "panel") {
       SOUND.play("back");
       closePanel();
@@ -398,16 +406,17 @@
     if (view === "ask") return hideAsk();
     if (view === "sheet") return hideSheet();
     if (view === "store") return;
+    if (view === "listen") return hidePlayer();
     if (view === "panel") { const busy = !!after; hidePanel(); if (busy || view !== "menu") return; }
-    const { panel: name, folder, sheet: closed, ask: asked } = event.state || {};
-    if (closed || asked) return; // زر التقدم ما يعيد شاشة انقفلت
+    const { panel: name, folder, sheet: closed, ask: asked, listen: heard } = event.state || {};
+    if (closed || asked || heard) return; // زر التقدم ما يعيد شاشة انقفلت
     if (folder) {
       hidePage();
       if (cats[now].outer?.id !== folder) goBackTo(folder);
       return focus();
     }
     // زر التقدم في المتصفح يرجّع القائمة الجانبية لعنصرها
-    if (name) return selected().dataset.panel === name || (name === "options" && selected().dataset.theme) || (name === "friend" && selected().dataset.pal) ? openPanel(name, false) : undefined;
+    if (name) return selected().dataset.panel === name || (name === "options" && selected().dataset.art) || (name === "friend" && selected().dataset.pal) ? openPanel(name, false) : undefined;
     openFromHash();
     if (!location.hash && cats[now].outer) { closeFolder(); focus(); }
   });
@@ -427,8 +436,6 @@
     SOUND.set("sound", settings.sound);
     SOUND.set("music", settings.music);
     if (view !== "off" && view !== "boot") SOUND.syncMusic();
-    $("#sound").setAttribute("aria-pressed", settings.sound);
-    $("#sound span").textContent = settings.sound ? say("الصوت شغال", "Sound on") : say("الصوت مكتوم", "Sound off");
     if (view === "menu") layout();
   };
   const onOff = (key) => ({
@@ -473,7 +480,9 @@
     list: [["about", say("عن هذه اللعبة", "About This Game")], ["song", say("اسمع الأغنية", "Play the Song")]],
     pick(v) {
       if (v === "about") { hidePanel(); enter(true); return "leaving"; }
-      open($(".page-song", pageOf(selected())).href, "_blank", "noopener");
+      hidePanel();
+      listen(selected(), true);
+      return "leaving";
     },
   };
   // زر المثلث على الصديق
@@ -540,7 +549,7 @@
   const options = () => {
     if (view !== "menu") return;
     if (selected().dataset.pal) openPanel("friend");
-    if (selected().dataset.theme) openPanel("options");
+    if (selected().dataset.art) openPanel("options");
     if (selected().dataset.act === "login") removeUser(selected());
   };
   const panel = $("#panel");
@@ -598,12 +607,6 @@
     save();
     SOUND.play("enter");
   }
-  $("#sound").onclick = toggleSound;
-  // تغيير اللغة ما يعيد شاشة التشغيل إذا كان الجهاز شغال
-  $("#lang").onclick = () => {
-    if (view === "off" || view === "boot") return;
-    try { sessionStorage.setItem("booted", "1"); } catch {}
-  };
 
   /* ---------- كؤوس الزائر ---------- */
   const cups = {
@@ -999,6 +1002,7 @@
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
   const actions = {
     none() {},
+    listen(li) { listen(li); },
     read(li) { readMail(mails.find((m) => m.li === li)); },
     compose() { compose(); },
     me() { remember({ page: "about" }, "#about"); showPage("about"); },
@@ -1102,6 +1106,64 @@
     goItem(cats[now].items.findIndex((li) => li.id === b.dataset.go));
   };
 
+  /* ---------- الأغنية كاملة من يوتيوب ---------- */
+  const player = $("#player"), tube = "https://www.youtube-nocookie.com";
+  let tracks = [], turn = 0, frame = null, playing = -1;
+  const tell = (func, args = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), tube);
+  function listen(li, swap = false) {
+    // داخل تغريدة ما يشتغل يوتيوب، فتفتح الأغنية في صفحتها
+    if (framed) return void open("https://www.youtube.com/watch?v=" + li.dataset.yt, "_blank", "noopener");
+    if (swap && history.state?.panel) history.replaceState({ listen: li.id }, ""); else remember({ listen: li.id });
+    tracks = li.dataset.art ? [li] : cats[now].items; // أغنية اللعبة تعيد نفسها، والألبوم يكمل للي بعدها
+    view = "listen";
+    root.classList.add("listening");
+    $("#xmb").inert = true;
+    playSong(tracks.indexOf(li));
+    player.focus({ preventScroll: true });
+    layout();
+  }
+  function playSong(i) {
+    const li = tracks[turn = i], id = li.dataset.yt;
+    if (!li.dataset.art) cats[now].at = i; // لما ترجع تكون واقف على آخر أغنية سمعتها
+    playing = -1;
+    $(".track img", player).src = $(".tile img:not(.disc)", li).src;
+    $(".track", player).classList.toggle("game", !!li.dataset.art);
+    $(".track b", player).textContent = li.dataset.song;
+    $(".track span", player).textContent = li.dataset.artist;
+    frame?.remove();
+    frame = Object.assign(document.createElement("iframe"), { title: li.dataset.song, allow: "autoplay; encrypted-media; fullscreen", referrerPolicy: "strict-origin-when-cross-origin" });
+    frame.onload = ({ target }) => target.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1 }), tube);
+    frame.src = `${tube}/embed/${id}?` + new URLSearchParams({ autoplay: 1, playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin, hl: root.lang, ...(settings.sound ? {} : { mute: 1 }), ...(li.dataset.art ? { loop: 1, playlist: id } : {}) });
+    $(".screen", player).append(frame);
+  }
+  function skip(step) {
+    if (!tracks[turn + step]) return;
+    SOUND.play("move");
+    playSong(turn + step);
+  }
+  addEventListener("message", (event) => {
+    if (event.origin !== tube || !frame || event.source !== frame.contentWindow) return;
+    let info;
+    try { info = JSON.parse(event.data).info; } catch { return; }
+    if (typeof info?.playerState !== "number" || info.playerState === playing) return;
+    playing = info.playerState;
+    if (playing === 0 && tracks.length > 1) playSong((turn + 1) % tracks.length);
+  });
+  // الضغط داخل يوتيوب ياخذ الكيبورد، فيرجع للموقع عشان يبقى زر الرجوع شغال
+  let over = false;
+  $(".screen", player).onpointerenter = () => (over = true);
+  $(".screen", player).onpointerleave = () => (over = false);
+  addEventListener("blur", () => setTimeout(() => { if (over && view === "listen" && document.activeElement === frame) player.focus({ preventScroll: true }); }, 60));
+  function hidePlayer() {
+    frame?.remove();
+    frame = null;
+    view = "menu";
+    root.classList.remove("listening");
+    $("#xmb").inert = false;
+    layout();
+    focus();
+  }
+
   /* ---------- فيديو اللعبة داخل صورتها ---------- */
   let clipOn = "", clipTimer = 0, clipLoop = 0, clipBox = null;
   function showClip() {
@@ -1175,11 +1237,11 @@
 
   function hints() {
     // مثل الجهاز: القائمة نفسها ما فيها تلميحات، تطلع في الشاشات اللي داخلها
-    const more = view === "menu" && (!!selected().dataset.theme || selected().dataset.act === "login" || !!selected().dataset.pal);
+    const more = view === "menu" && (!!selected().dataset.art || selected().dataset.act === "login" || !!selected().dataset.pal);
     root.classList.toggle("guide", more);
     $("#hint-enter").hidden = view !== "panel";
     $("#hint-options").hidden = !more;
-    $("#hint-back").hidden = view !== "panel" && view !== "page";
+    $("#hint-back").hidden = !["panel", "page", "listen"].includes(view);
     showShop();
     showClip();
   }
@@ -1222,6 +1284,12 @@
     if (view === "page") {
       if (key === "back") back();
       if (key === "up" || key === "down") scroller.scrollBy({ top: key === "down" ? 120 : -120, behavior: "smooth" });
+      return;
+    }
+    if (view === "listen") {
+      if (key === "back") back();
+      if (key === "enter") tell(playing === 1 ? "pauseVideo" : "playVideo");
+      if (key === "right" || key === "left") skip(key === "right" ? side : -side);
       return;
     }
     if (view === "panel") {
@@ -1326,7 +1394,7 @@
   });
 
   xmb.addEventListener("contextmenu", (event) => {
-    if (!selected().dataset.theme && selected().dataset.act !== "login" && !selected().dataset.pal) return;
+    if (!selected().dataset.art && selected().dataset.act !== "login" && !selected().dataset.pal) return;
     event.preventDefault();
     options();
   });
