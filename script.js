@@ -58,6 +58,26 @@
     else if (preview) addLink(symbol, title, say("فاضي. أضف الرابط في config.js، والزوار ما يشوفون هذا السطر", "Empty. Add the link in config.js. Visitors don't see this line"));
   }
 
+  /* ---------- إحصائيات الزوار ---------- */
+  // عدّاد مجاني يحفظ أرقام بس. من جهازك أو مع ?preview يقرأ وما يزيد
+  const counter = "https://abacus.jasoncameron.dev/", space = "xmb-w3n8r5hc1z";
+  const today = "day-" + new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  async function count(stat, add) {
+    const box = $(`[data-stat="${stat}"]`);
+    try {
+      const r = await fetch(`${counter}${add && !preview ? "hit" : "get"}/${space}/${stat === "today" ? today : stat}`);
+      if (!r.ok && r.status !== 404) throw 0;
+      box.textContent = (r.ok ? (await r.json()).value : 0).toLocaleString("en-US");
+      return r.ok;
+    } catch { box.textContent ||= say("غير متاح الآن", "Not available"); }
+  }
+  let visited = false;
+  try { visited = !!sessionStorage.getItem("visited"); sessionStorage.setItem("visited", 1); } catch {}
+  count("visits", !visited);
+  count("today", !visited);
+  count("trophies");
+  count("visitors", !memory.get("visitor")).then((ok) => { if (ok && !preview) memory.set("visitor", 1); });
+
   /* ---------- القائمة ---------- */
   const cats = $$("#xmb section").map((section) => {
     const all = $$(".item", section);
@@ -416,6 +436,7 @@
     if (won.has(id)) return;
     won.add(id);
     memory.set("cups", [...won]);
+    count("trophies", true);
     queue.push(id);
     nextToast();
     if (won.size === Object.keys(cups).length - 1 && !won.has("platinum")) win("platinum");
@@ -479,7 +500,7 @@
   function hints() {
     const game = view === "menu" && !!selected().dataset.theme;
     root.classList.toggle("guide", view === "menu" && (game || !!cats[now].outer));
-    $("#hint-enter").hidden = view === "page";
+    $("#hint-enter").hidden = view === "page" || (view === "menu" && !!$("[data-stat]", selected()));
     $("#hint-options").hidden = !game;
     $("#hint-back").hidden = view === "menu" && !cats[now].outer;
   }

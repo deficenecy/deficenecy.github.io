@@ -45,6 +45,7 @@ python3 tools/set-domain.py https://your-domain.com
 - الخطوط: Zen Kaku Gothic New و Public Sans (للأرقام) و Vazirmatn، رخصة SIL Open Font License
 - أغاني الألعاب: مقاطع قصيرة تُبث من Apple Music، والرابط في صفحة كل لعبة. لتغييرها بدّل `data-theme` في الصفحتين
 - شعارات التطبيقات القديمة (تويتر 2010، إنستغرام 2011، GitHub 2012، سبوتيفاي 2008، ديسكورد 2015) ملك لأصحابها، من [Logopedia](https://logos.fandom.com)
+- عداد الزوار: [Abacus](https://abacus.jasoncameron.dev)، يحفظ أرقام بس
 - أغلفة الألعاب ملك لأصحابها، وتُعرض من متاجر Steam و Microsoft الرسمية
 
 مشروع معجب، ما له علاقة بشركة سوني أو ناشري الألعاب.
